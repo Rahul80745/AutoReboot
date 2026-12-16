@@ -15,6 +15,7 @@
 <meta property="og:description" content="Buy, sell and finance trucks, tractors, buses and construction machines across India.">
 <meta property="og:image" content="__ORIGIN__/brand/og-image.png?v=truck1">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="/brand/logo-dark-full.png?v=truck1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -523,30 +524,31 @@ img.veh-ph{object-fit:contain!important;padding:5% 7%;background:radial-gradient
 :root[data-theme="dark"] img.veh-ph{background:radial-gradient(120% 90% at 50% 0%,#232B47 0%,#171D33 100%)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) img.veh-ph{background:radial-gradient(120% 90% at 50% 0%,#232B47 0%,#171D33 100%)}}
 
-/* ---------- 3-second intro ---------- */
-#intro{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#1A2350 0%,#0B1030 70%);animation:inOut .55s ease 2.45s forwards}
-#intro .in-glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,rgba(229,25,77,.5),transparent 58%);opacity:0;animation:inGlow 3s ease forwards}
-#intro .in-streaks i{position:absolute;left:0;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-130%);animation:inStreak .7s cubic-bezier(.3,.1,.2,1) forwards}
-#intro .in-streaks i:nth-child(1){top:22%;width:46vw;animation-delay:.25s}
-#intro .in-streaks i:nth-child(2){top:31%;width:30vw;animation-delay:.4s;background:linear-gradient(90deg,transparent,#FF4A78,transparent)}
-#intro .in-streaks i:nth-child(3){top:63%;width:52vw;animation-delay:.3s}
-#intro .in-streaks i:nth-child(4){top:72%;width:34vw;animation-delay:.5s;background:linear-gradient(90deg,transparent,#FF4A78,transparent)}
-#intro .in-streaks i:nth-child(5){top:80%;width:42vw;animation-delay:.35s}
-#intro .in-stage{position:relative;width:min(86vw,640px);padding-bottom:46px}
-#intro .in-logo{animation:inPop .6s cubic-bezier(.3,1.4,.5,1) 1.7s both}
-#intro .in-logo img{display:block;width:100%;height:auto;clip-path:inset(0 100% 0 0);animation:inReveal .7s cubic-bezier(.4,0,.45,1) .92s forwards}
-#intro .in-road{position:absolute;left:0;right:0;bottom:0;height:5px;border-radius:5px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 26px,transparent 26px 48px);opacity:0;animation:inRoad .4s ease .2s forwards,inDash .5s linear .2s 4}
-#intro .in-truck{position:absolute;left:0;bottom:-2px;width:58%;max-width:380px;transform:translateX(-120vw);filter:drop-shadow(0 14px 14px rgba(0,0,0,.45));animation:inDrive 1.5s cubic-bezier(.42,.02,.38,1) .3s forwards}
-#intro .in-skip{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));color:rgba(255,255,255,.6);font-size:12.5px;font-weight:700;letter-spacing:.04em;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.08)}
-@keyframes inDrive{0%{transform:translateX(-120vw)}100%{transform:translateX(120vw)}}
-@keyframes inReveal{to{clip-path:inset(0 0 0 0)}}
-@keyframes inPop{0%{transform:scale(.96)}100%{transform:scale(1)}}
-@keyframes inStreak{0%{transform:translateX(-130%);opacity:1}100%{transform:translateX(260%);opacity:0}}
-@keyframes inGlow{0%{opacity:0}30%{opacity:1}100%{opacity:.75}}
-@keyframes inRoad{to{opacity:1}}
-@keyframes inDash{to{background-position:48px 0}}
-@keyframes inOut{to{opacity:0;transform:scale(1.05);visibility:hidden}}
-@media (prefers-reduced-motion: reduce){#intro{display:none}}
+/* Three-second opening, independent of in-app navigation. */
+#intro{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;color:white;background:radial-gradient(ellipse at 44% 48%,#142f5d,#081631 55%,#030a1c)}
+#intro[open]{display:grid;place-items:center;animation:introExit 3s both}
+#intro::backdrop{background:transparent}
+html:has(#intro[open]){overflow:hidden}
+.in-stage{position:relative;width:min(86vw,760px,190vh);aspect-ratio:900/230;animation:introSettle 2.6s ease-out both}
+.in-stage img{position:absolute;inset:0;height:auto;width:100%}
+.in-symbol{clip-path:inset(0 65% 0 0);animation:introDrive 1.32s both}
+.in-word{clip-path:inset(0 0 0 35%);animation:introWord .68s cubic-bezier(.2,.7,.25,1) .93s both}
+.in-trails{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.in-trails path{fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-width:2;stroke-dasharray:1;animation:introTrace 2.8s ease-out both}
+.in-trails path:nth-child(even){stroke-width:6;opacity:.44;animation-delay:.1s;filter:blur(4px)}
+.in-trails path:nth-child(3n){animation-delay:.23s;opacity:.55;stroke-width:1}
+.in-skip{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));background:#ffffff0d;border:1px solid #ffffff30;border-radius:24px;color:#e2ecff;font:600 13px system-ui;padding:0 18px;min-height:44px}
+.in-skip:focus-visible{outline:2px solid #47d5ff;outline-offset:3px}
+@keyframes introDrive{
+  0%{transform:translateX(-70vw);animation-timing-function:cubic-bezier(.16,.8,.25,1)}
+  44%,61%{transform:translateX(33.5%);animation-timing-function:cubic-bezier(.6,0,.15,1)}
+  100%{transform:translateX(0)}
+}
+@keyframes introWord{from{clip-path:inset(0 65% 0 35%);opacity:0}}
+@keyframes introSettle{from{transform:scale(.88)}to{transform:scale(1)}}
+@keyframes introTrace{0%{stroke-dashoffset:1}50%,78%{stroke-dashoffset:0}100%{stroke-dashoffset:-1}}
+@keyframes introExit{0%,86%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#intro[open]{display:none}}
 
 /* =====================================================================
    DESIGN v2 — rounded, soft, modern. Sits on top of the base styles above.
@@ -778,17 +780,47 @@ textarea.input{border-radius:18px}
 </style>
 </head>
 <body>
-<div id="intro" aria-hidden="true">
-  <div class="in-glow"></div>
-  <div class="in-streaks"><i></i><i></i><i></i><i></i><i></i></div>
+<dialog id="intro" aria-label="Welcome to Autoreboot">
+  <svg class="in-trails" aria-hidden="true" viewBox="0 0 1000 800" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="trailBlue"><stop stop-color="#00aaff"/><stop offset=".65" stop-color="#53e5ff" stop-opacity=".18"/><stop offset="1" stop-color="#1482ff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="trailOrange"><stop stop-color="#ff4c1c" stop-opacity="0"/><stop offset=".42" stop-color="#ff5600" stop-opacity=".18"/><stop offset="1" stop-color="#ffad23"/></linearGradient>
+    </defs>
+    <g stroke="url(#trailBlue)">
+      <path pathLength="1" d="M-5 245C235 50 630 290 1010 24"/>
+      <path pathLength="1" d="M-5 245C235 50 630 290 1010 24"/>
+      <path pathLength="1" d="M-5 214C270 40 694 321 1010 12"/>
+      <path pathLength="1" d="M-5 271C195 66 631 247 1010 58"/>
+    </g>
+    <g stroke="url(#trailOrange)">
+      <path pathLength="1" d="M-5 806C350 524 747 787 1005 544"/>
+      <path pathLength="1" d="M-5 806C350 524 747 787 1005 544"/>
+      <path pathLength="1" d="M-5 824C367 530 735 815 1005 572"/>
+      <path pathLength="1" d="M-5 770C302 520 753 763 1005 522"/>
+    </g>
+  </svg>
   <div class="in-stage">
-    <div class="in-logo"><img src="/brand/logo-dark-full.png?v=truck1" alt="" width="900" height="230"></div>
-    <div class="in-road"></div>
-    <img class="in-truck" src="/brand/vehicles/lorry.webp" alt="" width="300" height="191">
+    <img class="in-symbol" src="/brand/logo-dark-full.png?v=truck1" fetchpriority="high" alt="" width="900" height="230">
+    <img class="in-word" src="/brand/logo-dark-full.png?v=truck1" alt="Autoreboot" width="900" height="230">
   </div>
   <button class="in-skip" type="button">Skip ›</button>
-</div>
-<script>try{if(sessionStorage.getItem('ar_intro')||matchMedia('(prefers-reduced-motion: reduce)').matches){document.getElementById('intro').remove()}}catch(e){}</script>
+</dialog>
+<script>
+(() => {
+  const intro = document.getElementById('intro');
+  if (!intro.showModal || matchMedia('(prefers-reduced-motion: reduce)').matches) return intro.remove();
+  const timer = setTimeout(finish, 3200);
+  function finish(){
+    clearTimeout(timer);
+    intro.close();
+    intro.remove();
+  }
+  intro.addEventListener('animationend', e => { if (e.animationName === 'introExit') finish(); });
+  intro.addEventListener('cancel', finish);
+  intro.addEventListener('click', finish);
+  intro.showModal();
+})();
+</script>
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="layer"></div>
@@ -2574,14 +2606,6 @@ a.stat{display:block}
 </style>`);
 
 /* boot */
-(function introControl(){
-  const intro = document.getElementById('intro'); if (!intro) return;
-  try { sessionStorage.setItem('ar_intro', '1'); } catch(e){}          // play once per browser session
-  const done = () => intro.remove();
-  intro.addEventListener('click', () => { intro.style.transition = 'opacity .25s'; intro.style.opacity = '0'; setTimeout(done, 260); });
-  setTimeout(done, 3200);
-})();
-
 (async function boot(){
   try { const t = localStorage.getItem('autoreboot_theme'); if (t) document.documentElement.dataset.theme = t; } catch(e){}
   try { await Sync.pull(); }

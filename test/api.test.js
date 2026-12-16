@@ -512,6 +512,8 @@ test('vehicle photos and intro animation are served', async () => {
     assert.equal(r.headers.get('content-type'), 'image/webp', f);
   }
   const html = await (await fetch(base + '/')).text();
-  assert.match(html, /id="intro"/);
+  assert.match(html, /<dialog id="intro"/);
+  assert.match(html, /animation:introExit 3s/);
+  assert.doesNotMatch(html, /ar_intro/);
   assert.match(html, /\/brand\/logo-dark-full\.png/);
 });
