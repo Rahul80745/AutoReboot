@@ -520,7 +520,7 @@ test('vehicle photos and intro animation are served', async () => {
   }
   const html = await (await fetch(base + '/')).text();
   assert.match(html, /<dialog id="intro"/);
-  assert.match(html, /animation:introExit 4s/);
+  assert.match(html, /animation:introExit [.]9s ease-in-out 3[.]8s both/);
   assert.doesNotMatch(html, /ar_intro/);
   const intro = html.match(/<dialog id="intro"[^]*?<\/dialog>/)[0];
   for (const part of ['cab', 'loop', 'word']) assert.ok(intro.includes('/brand/autoreboot.svg?v=truck2#' + part));

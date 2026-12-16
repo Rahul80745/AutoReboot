@@ -521,11 +521,11 @@ img.veh-ph{object-fit:contain!important;padding:5% 7%;background:radial-gradient
 :root[data-theme="dark"] img.veh-ph{background:radial-gradient(120% 90% at 50% 0%,#232B47 0%,#171D33 100%)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) img.veh-ph{background:radial-gradient(120% 90% at 50% 0%,#232B47 0%,#171D33 100%)}}
 
-/* Four-second opening, independent of in-app navigation. */
+/* Logo reveal followed by a gradual fade, independent of in-app navigation. */
 #intro{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:radial-gradient(ellipse 35% 42%,#173e73,#0a1b3b)}
-#intro[open]{display:grid;place-items:center;animation:introExit 4s both}
+#intro[open]{display:grid;place-items:center;animation:introExit .9s ease-in-out 3.8s both}
 #intro::backdrop{background:transparent}
-html:has(#intro[open]){overflow:hidden}
+html:has(#intro[open]){overflow:hidden;scrollbar-gutter:stable}
 .in-stage{display:flex;width:min(87vw,1200px,148vh);align-items:center;gap:3%;color:white}
 .in-mark{width:27%;overflow:visible;animation:settle .58s cubic-bezier(.65,0,.23,1) 2s both}
 .in-drive{animation:arrive .66s cubic-bezier(.16,.7,.25,1) both}
@@ -548,7 +548,7 @@ html:has(#intro[open]){overflow:hidden}
 @keyframes pulse{from{transform:scale(.05);opacity:0}22%{opacity:1}to{transform:scale(1.4);opacity:0}}
 @keyframes reveal{from{clip-path:inset(0 100% 0 0);transform:translateY(10%)}to{clip-path:inset(0)}}
 @keyframes extend{from{transform:scaleX(0)}}
-@keyframes introExit{0%,94%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes introExit{from{opacity:1}to{opacity:0}}
 @media(orientation:portrait){
   .in-stage{flex-direction:column;width:min(87vw,68vh);gap:5vh}
   .in-mark{width:55%;animation-name:riseMark}
@@ -886,7 +886,7 @@ textarea.input{border-radius:18px}
 (() => {
   const intro = document.getElementById('intro');
   if (!intro.showModal || matchMedia('(prefers-reduced-motion: reduce)').matches) return intro.remove();
-  const timer = setTimeout(finish, 4200);
+  const timer = setTimeout(finish, 5200);
   function finish(){
     clearTimeout(timer);
     intro.close();
