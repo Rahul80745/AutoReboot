@@ -33,6 +33,7 @@ const crypto_sha = (t) => crypto.createHash('sha256').update(t || '').digest('he
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 /* ------------------------------ validation ------------------------------ */
+const support = { phone: '+91 99630 82782', email: 'Autoreboot01@gmail.com' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[6-9]\d{9}$/;
 const DATA_IMG_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -331,7 +332,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     const changed = db.prepare(`SELECT l.* FROM listings l JOIN users u ON u.id = l.seller_id WHERE ${visible} AND l.updated_at >= ?`)
       .all(meId, lsince).map(listingRow);
 
-    const out = { now: Date.now(), demo, googleClientId: process.env.GOOGLE_CLIENT_ID || '', user: me ? userRow(me) : null, listings: changed, listingIds: ids, formFields: allFormFields(), banners: publicBanners(), layoutHidden: getSetting('detail_layout_hidden', []) };
+    const out = { now: Date.now(), demo, support, googleClientId: process.env.GOOGLE_CLIENT_ID || '', user: me ? userRow(me) : null, listings: changed, listingIds: ids, formFields: allFormFields(), banners: publicBanners(), layoutHidden: getSetting('detail_layout_hidden', []) };
     if (me && me.role === 'owner') out.ownerCounts = { financeNew: db.prepare("SELECT COUNT(*) c FROM finance_requests WHERE status = 'new'").get().c };
     const userIds = new Set(db.prepare(`SELECT DISTINCT l.seller_id id FROM listings l JOIN users u ON u.id = l.seller_id WHERE ${visible}`).all(meId).map((r) => r.id));
     if (me && me.role === 'user') {
@@ -557,8 +558,8 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     try { db.prepare('UPDATE finance_requests SET mail_status = ? WHERE id = ?').run(status, r.id); } catch { /* row may be gone */ }
     try { // confirmation copy for the customer
       if (mailer.enabled) {
-        const c = detailsEmail('We received your finance request', 'Thank you! Our finance team will call you within 24 hours. This is what you sent us:', rows);
-        await mailer.send({ to: r.email, subject: `Your finance request for ${listing.title}`, ...c });
+        const c = detailsEmail('We received your finance request', 'Thank you! Our finance team will call you within 24 hours. This is what you sent us:', rows, `Questions? Call Autoreboot at ${support.phone} or email ${support.email}.`);
+        await mailer.send({ to: r.email, replyTo: support.email, subject: `Your finance request for ${listing.title}`, ...c });
       }
     } catch (e) { console.error('finance confirmation e-mail failed:', e.message); }
   }

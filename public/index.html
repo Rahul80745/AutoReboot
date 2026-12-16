@@ -696,7 +696,11 @@ textarea.input{border-radius:18px}
 .drawer{border-radius:0 28px 28px 0}
 .lightbox>div>*{border-radius:20px}
 .menu-pop{border-radius:18px}
-.footer{opacity:.7}
+.support-links{margin:18px auto 0;padding:16px 0 4px;border-top:1px solid var(--line);text-align:center;color:var(--ink);font-size:14px}
+.support-links div{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px;margin-top:4px}
+.support-links a{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 0;color:var(--ink-2);font-weight:600;overflow-wrap:anywhere;max-width:100%}
+.support-links a svg{color:var(--primary);flex:none}
+.support-links a:hover{text-decoration:underline}
 
 /* ===================== phones: smaller type, tighter spacing ===================== */
 @media (max-width:600px){
@@ -1262,7 +1266,7 @@ const Sync = {
   apply(d){
     const prevMe = Store.me && Store.me.id, prevMsgs = Store.messages.length, prevNoti = Store.notifications.length, prevChats = Store.chats.length;
     const prevReads = Store.chats.reduce((s,c) => s + (c.otherRead||0), 0);
-    Store.skew = d.now - Date.now(); if (d.formFields) Store.formFields = d.formFields; Store.banners = d.banners || []; Store.googleClientId = d.googleClientId || ''; Store.layoutHidden = d.layoutHidden || [];
+    Store.support = d.support; Store.skew = d.now - Date.now(); if (d.formFields) Store.formFields = d.formFields; Store.banners = d.banners || []; Store.googleClientId = d.googleClientId || ''; Store.layoutHidden = d.layoutHidden || [];
     const prevFin = Store.ownerCounts.financeNew; Store.ownerCounts = d.ownerCounts || {financeNew:0}; Store.demo = !!d.demo; Store.me = d.user;
     Store.users = {}; (d.users||[]).forEach(u => Store.users[u.id] = u);
     const keep = new Set(d.listingIds), byId = new Map(Store.listings.filter(l => keep.has(l.id)).map(l => [l.id, l]));
@@ -1503,6 +1507,15 @@ function lightbox(refs, i=0){
 }
 const go = h => { if (location.hash === h) App.render(); else location.hash = h; };
 function needLogin(next){ toast('Log in to continue'); go('#/login?next=' + encodeURIComponent(next || location.hash)); }
+function supportLinks(){
+  if (!Store.support) return '';
+  const {phone, email} = Store.support;
+  return `<section class="support-links" aria-label="Autoreboot support">
+    <b>Contact Autoreboot</b>
+    <div><a href="tel:${phone.replace(/[^+0-9]/g,'')}">${I('phone','sm')} ${esc(phone)}</a>
+    <a href="mailto:${esc(email)}">${I('msg','sm')} ${esc(email)}</a></div>
+  </section>`;
+}
 const logoPair = () => `<img class="logo-img lt" src="/brand/logo.png?v=truck1" alt="Autoreboot" width="174" height="44"><img class="logo-img dk" src="/brand/logo-dark.png?v=truck1" alt="Autoreboot" width="174" height="44">`;
 const brandLogo = (b, size=84) => { const m=BRAND_META[b]||{mono:b.slice(0,2),color:'#374151',label:b}; return `<div class="brand-logo" style="width:${size}px;height:${size}px;color:${m.color}">${esc(m.mono)}<span style="color:var(--ink-2)">${esc(m.label.split(' ')[0])}</span></div>`; };
 const avatar = (u, cls='') => u ? `<div class="avatar ${cls}" style="background:${u.color}">${esc(u.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>` : `<div class="avatar ghost ${cls}">${I('user')}</div>`;
@@ -1638,6 +1651,7 @@ Views.home = () => {
       <div><span class="t-ic">${I('lock','lg')}</span>Private chat, number stays hidden</div>
       <div><span class="t-ic">${I('headset','lg')}</span>Finance and support team</div>
     </div>
+    ${supportLinks()}
     <div class="footer"><img class="logo-img" src="/brand/mark.png?v=truck1" alt="" width="34" height="26" style="height:26px;margin:0 auto 6px"><div>Autoreboot · Commercial vehicle marketplace</div></div>
   </div>`,
   mount(root){
@@ -1973,6 +1987,7 @@ Views.finance = ({id}) => {
       <button class="btn btn-primary btn-block" style="height:56px;font-size:16px" data-submit>${I('send')} Submit & get finance assistance</button>
       <p class="muted" style="text-align:center;font-size:13px;margin:12px 0 0;display:flex;align-items:center;justify-content:center;gap:6px">${I('lock','xs')} Your information is protected and used only for finance assistance.</p>
     </form>
+    ${supportLinks()}
   </div>`,
   mount(root){
     const form=$('[data-form]',root);
@@ -1997,6 +2012,7 @@ Views.financeDone = ({id}) => {
     <div class="card" style="display:flex;gap:14px;align-items:center;text-align:left;padding:18px;background:var(--primary-50);border-color:var(--primary-100);margin-bottom:18px"><span style="color:var(--primary)">${I('shieldCheck','lg')}</span><div><b>Your information is safe</b><div class="muted" style="font-size:14px">Your details are secure with us and will only be used for finance assistance.</div></div></div>
     <a href="#/" class="btn btn-primary btn-block" style="height:56px">${I('home')} Go to home</a>
     <div style="display:flex;gap:10px;margin-top:10px"><a href="#/v/${esc(id)}" class="btn btn-ghost" style="flex:1">Back to vehicle</a><a href="#/profile/finance" class="btn btn-ghost" style="flex:1">My requests</a></div>
+    ${supportLinks()}
   </div></div>`};
 };
 
@@ -2184,7 +2200,8 @@ Views.profile = ({tab='listings'}) => {
       <button class="set-row" data-theme-toggle><span class="s-ic">${I(dark?'moon':'sun')}</span><span class="grow"><b>Dark mode</b><small>Easier on the eyes at night</small></span><span class="toggle ${dark?'on':''}"></span></button>
       <button class="set-row" data-pw><span class="s-ic">${I('lock')}</span><span class="grow"><b>Change password</b><small>Use at least 8 characters</small></span>${I('right','sm')}</button>
       <button class="set-row" data-export><span class="s-ic">${I('doc')}</span><span class="grow"><b>Download my data</b><small>Your listings, chats and requests as a JSON file</small></span>${I('right','sm')}</button>
-      <button class="set-row" data-logout><span class="s-ic">${I('logout')}</span><span class="grow"><b>Log out</b></span>${I('right','sm')}</button></div>`;
+      <button class="set-row" data-logout><span class="s-ic">${I('logout')}</span><span class="grow"><b>Log out</b></span>${I('right','sm')}</button></div>
+    ${supportLinks()}`;
   }
   const unreadMsgs = API.chats.unreadTotal();
   return { nav:'profile', html: `${topbar({back:'#/', title:'Profile', right:favBellRight()})}
@@ -2255,6 +2272,7 @@ Views.auth = (_, q, mode='login', role='user') => {
         : Store.demo ? `<div class="or">or</div>
       <button class="btn btn-outline btn-block" data-demo>${I('user','sm')} Try the demo account</button>
       <p class="muted" style="font-size:13px;text-align:center;margin-top:10px">Demo: demo@autoreboot.in · demo1234</p>` : ''}
+      ${supportLinks()}
     </div></div>`,
   mount(root){
     $$('[data-mode]',root).forEach(b=>b.onclick=()=>go(`#/${b.dataset.mode}${next!=='#/'?'?next='+encodeURIComponent(next):''}`));
@@ -2575,6 +2593,7 @@ document.addEventListener('click', e => {
     const me = API.auth.me(); const ov = document.createElement('div'); ov.className='overlay'; ov.style.alignItems='stretch';
     ov.innerHTML = `<div class="drawer"><div style="display:flex;align-items:center;gap:12px;padding:6px 8px 18px;border-bottom:1px solid var(--line);margin-bottom:10px">${avatar(me)}<div>${me?`<b>${esc(me.name)}</b><div class="muted" style="font-size:13px">${esc(me.email)}</div>`:`<b>Welcome to Autoreboot</b><div><a href="#/login" class="link">Log in or sign up</a></div>`}</div></div>
       ${(me && me.role==='owner' ? [['home','#/','Home'],['cart','#/buy','Browse vehicles'],['search','#/search','Search'],['gauge','#/owner','Owner dashboard']] : [['home','#/','Home'],['cart','#/buy','Buy a vehicle'],['tag','#/sell','Sell your vehicle'],['search','#/search','Search'],['heart','#/favorites','Saved vehicles'],['msg','#/messages','Messages'],['bell','#/notifications','Notifications'],['bank','#/profile/finance','Finance requests'],['user','#/profile','Profile']]).map(([i,h,n])=>`<a href="${h}">${I(i)} ${n}</a>`).join('')}
+      ${supportLinks()}
       <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">${CATS.map(c=>`<a href="#/c/${c.id}" style="font-weight:500;color:var(--ink-2)">${I(c.icon,'sm')} ${esc(c.name)}</a>`).join('')}</div></div>`;
     ov.onclick = ev => { if (ev.target===ov || ev.target.closest('a')) ov.remove(); };
     $('#layer').appendChild(ov);

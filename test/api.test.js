@@ -459,7 +459,14 @@ test('finance request: email field, owner e-mail alert with details, live owner 
     assert.match(ownerMail.subject, /New finance request/);
     for (const needle of ['Fin Buyer', '9677000001', 'fin.buyer@gmail.com', 'Hyderabad', '500001', 'TIP123450']) assert.ok(ownerMail.text.includes(needle), needle);
     assert.equal(ownerMail.replyTo, 'fin.buyer@gmail.com');
-    assert.equal(sent.find((m) => m.to === 'fin.buyer@gmail.com').subject.includes('finance request'), true);
+    const confirmation = sent.find((m) => m.to === 'fin.buyer@gmail.com');
+    assert.match(confirmation.subject, /finance request/);
+    const { support } = (await o('GET', '/api/bootstrap')).data;
+    assert.deepEqual(support, { phone: '+91 99630 82782', email: 'Autoreboot01@gmail.com' });
+    assert.equal(confirmation.replyTo, support.email);
+    for (const body of [confirmation.text, confirmation.html]) {
+      assert.ok(body.includes(support.phone) && body.includes(support.email));
+    }
 
     const list = (await o('GET', '/api/owner/finance')).data.requests;
     const row = list.find((r) => r.email === 'fin.buyer@gmail.com');
