@@ -492,10 +492,10 @@ test('owner chooses which blocks of the vehicle page are shown', async () => {
 
 test('brand assets: logo files, favicon, share image URL', async () => {
   const html = await (await fetch(base + '/')).text();
-  assert.match(html, /<link rel="icon" type="image\/png" href="\/brand\/favicon.png">/);
-  assert.match(html, new RegExp(`og:image" content="${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/brand/og-image.png"`));
+  assert.match(html, /<link rel="icon" type="image\/png" href="\/brand\/favicon.png\?v=truck1">/);
+  assert.match(html, new RegExp(`og:image" content="${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/brand/og-image.png\\?v=truck1"`));
   assert.ok(!html.includes('__ORIGIN__'));
-  for (const f of ['logo.png', 'logo-dark.png', 'logo-full.png', 'icon.png', 'favicon.png', 'apple-touch-icon.png', 'og-image.png']) {
+  for (const f of ['logo.png', 'logo-dark.png', 'logo-full.png', 'logo-dark-full.png', 'mark.png', 'icon-192.png', 'icon.png', 'favicon.png', 'apple-touch-icon.png', 'og-image.png']) {
     const r = await fetch(`${base}/brand/${f}`);
     assert.equal(r.status, 200, f);
     assert.equal(r.headers.get('content-type'), 'image/png', f);

@@ -6,14 +6,14 @@
 <title>Autoreboot · Commercial Vehicle Marketplace</title>
 <meta name="description" content="Buy, sell and finance trucks, tractors, buses and construction machines across India.">
 <meta name="theme-color" content="#E5194D">
-<link rel="icon" type="image/png" href="/brand/favicon.png">
-<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
-<link rel="manifest" href="/site.webmanifest">
+<link rel="icon" type="image/png" href="/brand/favicon.png?v=truck1">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png?v=truck1">
+<link rel="manifest" href="/site.webmanifest?v=truck1">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Autoreboot">
 <meta property="og:title" content="Autoreboot · Commercial Vehicle Marketplace">
 <meta property="og:description" content="Buy, sell and finance trucks, tractors, buses and construction machines across India.">
-<meta property="og:image" content="__ORIGIN__/brand/og-image.png">
+<meta property="og:image" content="__ORIGIN__/brand/og-image.png?v=truck1">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -573,6 +573,8 @@ body{background:radial-gradient(900px 420px at 85% -80px,rgba(229,25,77,.07),tra
 :root[data-theme="dark"] .logo-img.dk{display:block}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .logo-img.lt{display:none}:root:not([data-theme="light"]) .logo-img.dk{display:block}}
 .logo-img.on-dark{display:block!important;height:46px}
+.auth-brand{display:none}
+@media (max-width:880px){.auth-brand{display:flex;justify-content:center;margin-bottom:18px}}
 .m-brand{display:flex;justify-content:center;padding:10px 0 2px}
 .m-brand .logo-img{height:34px}
 @media (min-width:960px){.m-brand{display:none}}
@@ -780,7 +782,7 @@ textarea.input{border-radius:18px}
   <div class="in-glow"></div>
   <div class="in-streaks"><i></i><i></i><i></i><i></i><i></i></div>
   <div class="in-stage">
-    <div class="in-logo"><img src="/brand/logo-dark-full.png" alt="" width="900" height="206"></div>
+    <div class="in-logo"><img src="/brand/logo-dark-full.png?v=truck1" alt="" width="900" height="230"></div>
     <div class="in-road"></div>
     <img class="in-truck" src="/brand/vehicles/lorry.webp" alt="" width="300" height="191">
   </div>
@@ -1463,7 +1465,7 @@ function lightbox(refs, i=0){
 }
 const go = h => { if (location.hash === h) App.render(); else location.hash = h; };
 function needLogin(next){ toast('Log in to continue'); go('#/login?next=' + encodeURIComponent(next || location.hash)); }
-const logoPair = () => `<img class="logo-img lt" src="/brand/logo.png" alt="Autoreboot" width="174" height="40"><img class="logo-img dk" src="/brand/logo-dark.png" alt="Autoreboot" width="174" height="40">`;
+const logoPair = () => `<img class="logo-img lt" src="/brand/logo.png?v=truck1" alt="Autoreboot" width="174" height="44"><img class="logo-img dk" src="/brand/logo-dark.png?v=truck1" alt="Autoreboot" width="174" height="44">`;
 const brandLogo = (b, size=84) => { const m=BRAND_META[b]||{mono:b.slice(0,2),color:'#374151',label:b}; return `<div class="brand-logo" style="width:${size}px;height:${size}px;color:${m.color}">${esc(m.mono)}<span style="color:var(--ink-2)">${esc(m.label.split(' ')[0])}</span></div>`; };
 const avatar = (u, cls='') => u ? `<div class="avatar ${cls}" style="background:${u.color}">${esc(u.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>` : `<div class="avatar ghost ${cls}">${I('user')}</div>`;
 const metaLine = parts => `<div class="meta">${parts.filter(Boolean).map(esc).join('<i></i>')}</div>`;
@@ -1598,7 +1600,7 @@ Views.home = () => {
       <div><span class="t-ic">${I('lock','lg')}</span>Private chat, number stays hidden</div>
       <div><span class="t-ic">${I('headset','lg')}</span>Finance and support team</div>
     </div>
-    <div class="footer"><img class="logo-img lt" src="/brand/mark.png" alt="" width="46" height="30" style="height:26px;margin:0 auto 6px"><div>Autoreboot · Commercial vehicle marketplace</div></div>
+    <div class="footer"><img class="logo-img" src="/brand/mark.png?v=truck1" alt="" width="34" height="26" style="height:26px;margin:0 auto 6px"><div>Autoreboot · Commercial vehicle marketplace</div></div>
   </div>`,
   mount(root){
     let i = 0, timer;
@@ -2194,9 +2196,10 @@ Views.auth = (_, q, mode='login', role='user') => {
     <g fill="#ECEFF3" opacity=".5">${[20,120,220,320,420,520].map(x=>`<rect x="${x}" y="270" width="50" height="4" rx="2"/>`).join('')}</g>
     <g transform="translate(-10 120) scale(1.05)">${VA.draw('trucks','tippers','#E9B21C',10)}</g><g transform="translate(250 112) scale(1.15)">${VA.draw('trucks','lorries','#E5194D',10)}</g></svg>`;
   return { bare:true, html: `<div class="auth">
-    <div class="auth-art"><a href="#/" class="brand-mark" style="position:relative" aria-label="Autoreboot home"><img class="logo-img on-dark" src="/brand/logo-dark.png" alt="Autoreboot" width="320" height="73"></a>
+    <div class="auth-art"><a href="#/" class="brand-mark" style="position:relative" aria-label="Autoreboot home"><img class="logo-img on-dark" src="/brand/logo-dark.png?v=truck1" alt="Autoreboot" width="320" height="82"></a>
       <h2>${isOwner?'Run the marketplace.':mode==='login'?'Welcome back to the yard.':'Buy and sell commercial vehicles with confidence.'}</h2><p>${isOwner?'Review listings, manage members and follow up on finance requests from the owner console.':'Trucks, tippers, tractors, buses and machines from verified sellers across India — with private chat and finance help built in.'}</p>${authScene}</div>
     <div class="auth-card">
+      <a href="#/" class="auth-brand" aria-label="Autoreboot home">${logoPair()}</a>
       <a href="#/" class="link" style="color:var(--ink-2)">${I('back','xs')} Continue browsing</a>
       <h1>${isOwner?'Owner sign in':mode==='login'?'Log in':'Create your account'}</h1><p class="muted" style="margin:0">${isOwner?'Restricted to the marketplace owner.':mode==='login'?'Chat with sellers, save vehicles and request finance.':'It takes less than a minute.'}</p>
       ${isOwner?'':`<div class="tabs" role="tablist"><button class="${mode==='login'?'on':''}" data-mode="login" role="tab">Log in</button><button class="${mode==='signup'?'on':''}" data-mode="signup" role="tab">Sign up</button></div>`}
