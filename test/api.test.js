@@ -515,5 +515,15 @@ test('vehicle photos and intro animation are served', async () => {
   assert.match(html, /<dialog id="intro"/);
   assert.match(html, /animation:introExit 3s/);
   assert.doesNotMatch(html, /ar_intro/);
-  assert.match(html, /\/brand\/logo-dark-full\.png/);
+  assert.match(html, /class="in-haul second"/);
+  const catalog = html.match(/const BRAND_SERIES = ([^;]+);/)[1];
+  const paths = [...catalog.matchAll(/'([a-z/-]+)':\[(.+)\]/g)].flatMap(([,group,rows]) =>
+    [...rows.matchAll(/\['([^']+)',/g)].map(([,brand]) =>
+      group + '/' + brand.toLowerCase().replaceAll(' ', '-') + '.png'));
+  assert.equal(new Set(paths).size, 56);
+  for (const path of paths) {
+    const r = await fetch(base + '/brand/vehicles/' + path);
+    assert.equal(r.headers.get('content-type'), 'image/png', path);
+    await r.arrayBuffer();
+  }
 });
