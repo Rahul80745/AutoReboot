@@ -293,6 +293,10 @@ textarea.input{height:auto;padding:12px 14px;resize:vertical;min-height:110px}
 .tabs button{flex:1;height:40px;border-radius:9px;font-weight:700;color:var(--ink-2)}
 .tabs button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
 .or{display:flex;align-items:center;gap:12px;color:var(--ink-3);font-size:13px;margin:16px 0}
+/* Keep the transparent Google iframe from getting a white canvas in dark mode. */
+.auth-card [data-google]{display:flex;justify-content:center;align-items:center;min-height:44px;width:100%;max-width:400px;margin-inline:auto;border-radius:999px;color-scheme:light}
+.auth-card [data-google] iframe{border-radius:999px}
+.auth-card [data-google]:focus-within{outline:2px solid var(--primary);outline-offset:3px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 @media (max-width:880px){.auth{grid-template-columns:1fr}.auth-art{display:none}}
 
@@ -2300,7 +2304,6 @@ Views.auth = (_, q, mode='login', role='user') => {
       <a href="#/" class="link" style="color:var(--ink-2)">${I('back','xs')} Continue browsing</a>
       <h1>${isOwner?'Owner sign in':mode==='login'?'Log in':'Create your account'}</h1><p class="muted" style="margin:0">${isOwner?'Restricted to the marketplace owner.':mode==='login'?'Chat with sellers, save vehicles and request finance.':'It takes less than a minute.'}</p>
       ${isOwner?'':`<div class="tabs" role="tablist"><button class="${mode==='login'?'on':''}" data-mode="login" role="tab">Log in</button><button class="${mode==='signup'?'on':''}" data-mode="signup" role="tab">Sign up</button></div>`}
-      ${!isOwner && Store.googleClientId ? `<div data-google style="display:flex;justify-content:center;min-height:44px"></div><div class="or">or use email</div>` : ''}
       <form data-auth novalidate>
         ${mode==='signup'&&!isOwner?`<div class="field"><label for="a_name">Full name</label><input class="input" id="a_name" name="name" autocomplete="name" placeholder="e.g. Ravi Kumar"><div class="err-msg" data-err="name" hidden></div></div>
           <div class="field"><label for="a_email">Email</label><input class="input" id="a_email" name="email" type="email" autocomplete="email" placeholder="you@example.com"><div class="err-msg" data-err="email" hidden></div></div>
@@ -2310,6 +2313,7 @@ Views.auth = (_, q, mode='login', role='user') => {
         <div class="field"><label for="a_pw">Password</label><div class="pw-wrap"><input class="input" id="a_pw" name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" placeholder="${mode==='login'?'Your password':'At least 8 characters'}"><button type="button" data-eye aria-label="Show password">${I('eye','sm')}</button></div><div class="err-msg" data-err="password" hidden></div></div>
         <button class="btn btn-primary btn-block" data-submit>${isOwner?'Sign in as owner':mode==='login'?'Log in':'Create account'}</button>
       </form>
+      ${!isOwner && Store.googleClientId ? `<div class="or">or</div><div data-google></div>` : ''}
       ${isOwner ? `<p class="muted" style="font-size:13px;text-align:center;margin-top:14px">Owner accounts are created by the site administrator.</p>`
         : Store.demo ? `<div class="or">or</div>
       <button class="btn btn-outline btn-block" data-demo>${I('user','sm')} Try the demo account</button>
@@ -2331,7 +2335,7 @@ Views.auth = (_, q, mode='login', role='user') => {
     const gbox = $('[data-google]',root);
     if (gbox) loadGoogle().then(() => {
       google.accounts.id.initialize({client_id:Store.googleClientId, callback: async r => { try { done(await API.auth.google(r.credential)); } catch(er){ toast(er.message,'bad'); } }});
-      google.accounts.id.renderButton(gbox, {theme:'outline', size:'large', shape:'pill', width:Math.min(380, gbox.clientWidth || 340), text: mode==='signup' ? 'signup_with' : 'continue_with', logo_alignment:'left'});
+      google.accounts.id.renderButton(gbox, {theme:'outline', size:'large', shape:'pill', width:Math.min(400, gbox.clientWidth || 340), text: mode==='signup' ? 'signup_with' : 'signin_with', logo_alignment:'left'});
     }).catch(() => { gbox.innerHTML = '<span class="muted" style="font-size:13px">Google sign-in is unavailable right now.</span>'; });
     const demoBtn = $('[data-demo]',root); if (demoBtn) demoBtn.onclick = async e => { e.currentTarget.disabled=true; try { done(await API.auth.demo()); } catch(er){ toast(er.message,'bad'); e.currentTarget.disabled=false; } };
     $(mode==='login'||isOwner?'#a_id':'#a_name',root).focus();
