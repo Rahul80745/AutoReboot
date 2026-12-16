@@ -146,9 +146,7 @@ a{color:inherit;text-decoration:none}
 .hero{position:relative;border-radius:var(--r-lg);overflow:hidden;margin-top:14px;aspect-ratio:16/8.4;min-height:230px;max-height:430px;width:100%;background:#cfe4f5;box-shadow:var(--shadow)}
 .hero-slide{position:absolute;inset:0;opacity:0;transition:opacity .7s ease}
 .hero-slide.on{opacity:1}
-.hero-veh{position:absolute;bottom:13%;height:auto;filter:drop-shadow(0 10px 8px rgba(16,27,59,.30));pointer-events:none}
 .hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.hero-slide svg.scene{position:absolute;inset:0;width:100%;height:100%}
 .hero-copy{position:absolute;left:0;top:0;bottom:0;width:min(560px,62%);padding:clamp(18px,4vw,40px);display:flex;flex-direction:column;justify-content:center;color:#101B3B;background:linear-gradient(90deg,rgba(255,255,255,.88),rgba(255,255,255,.55) 70%,transparent)}
 .hero-copy h2{font-size:clamp(20px,3.6vw,38px);line-height:1.08;margin:0 0 10px;font-weight:800;letter-spacing:-.025em}
 .hero-copy p{margin:0 0 16px;font-size:clamp(13px,1.6vw,16px);color:#33405f;max-width:34ch}
@@ -628,8 +626,14 @@ textarea.input{border-radius:18px}
 .cat:hover{border-color:transparent;transform:translateY(-4px);box-shadow:var(--shadow-lg)}
 .cat .art{border-radius:16px}
 .bs{border-radius:var(--r-lg);border:0;box-shadow:var(--shadow);position:relative;overflow:hidden}
-.bs.buy{background:linear-gradient(135deg,#FFE9EF 0%,#FFF7F9 100%)}
-.bs.sell{background:linear-gradient(135deg,#E3F6EA 0%,#F5FCF8 100%)}
+.bs.buy{background:linear-gradient(120deg,var(--primary-50),var(--surface))}
+.bs.sell{background:linear-gradient(120deg,var(--green-50),var(--surface))}
+.bs.buy h3,.bs.buy .arr{color:color-mix(in srgb,var(--primary) 60%,var(--ink))}
+.bs.sell h3,.bs.sell .arr{color:color-mix(in srgb,var(--green) 55%,var(--ink))}
+.truck-types.recent{grid-auto-columns:minmax(172px,1fr);align-items:start}
+.truck-types .thumb{position:relative;width:100%}
+.truck-types .thumb>*{position:absolute;inset:0;padding:10px;object-fit:contain}
+.truck-types h4{white-space:normal}
 .bs .circ{box-shadow:0 10px 22px -8px rgba(16,27,59,.35)}
 .bs.buy .circ{background:var(--grad)}
 .bs.sell .circ{background:linear-gradient(135deg,#27B766,#138A43)}
@@ -744,6 +748,7 @@ textarea.input{border-radius:18px}
   .hero-copy h2{font-size:clamp(17px,5.6vw,22px);margin-bottom:6px}
   .hero-copy p{font-size:12px;margin-bottom:10px;line-height:1.4}
   .hero-copy .btn{height:36px;font-size:12.5px;padding:0 16px}
+  .cats,.recent{margin-inline:-14px;padding-inline:14px}
   .cats{gap:8px}
   .cat{font-size:11.5px;border-radius:20px}
   /* Buy + Sell side by side */
@@ -791,6 +796,23 @@ textarea.input{border-radius:18px}
   .hero-copy h2{font-size:17px}
   .bs p{display:none}
   .cat{font-size:10.5px}
+}
+
+.hero{background:#081326;aspect-ratio:2.28}
+.hero-slide:not(.on){pointer-events:none}
+.poster .hero-img{left:auto;width:90%;object-position:right center}
+.poster .hero-copy{width:100%;padding:0 59% 0 4%;color:white;background:linear-gradient(90deg,#081326 10%,rgba(8,19,38,.85) 28%,transparent 59%)}
+.poster h2{font-size:clamp(23px,3.25vw,40px);text-wrap:balance}
+.poster p{color:#eef3ff;line-height:1.5;font-size:clamp(13px,1.4vw,16px)}
+.hero-dots{background:#081326ac}
+.hero-dots button{background:#ffffff91}
+@media(max-width:740px){
+  .hero{aspect-ratio:auto;height:calc(185px + 53vw);max-height:none}
+  .poster .hero-img{inset:auto 0 0 auto;width:100%;height:57%;object-position:right center}
+  .poster .hero-copy{justify-content:flex-start;padding:20px;background:linear-gradient(#081326 43%,transparent 60%)}
+  .poster h2{font-size:clamp(19px,5.5vw,28px);margin-bottom:6px}
+  .poster p{max-width:48ch;line-height:1.35;margin-bottom:10px}
+  .hero-dots{bottom:8px;left:12px;transform:none}
 }
 </style>
 </head>
@@ -1582,42 +1604,12 @@ function bottomNav(active){
 }
 
 /* ------------------------------ HERO ART ---------------------------- */
-/* [photo, left %, width %, stacking] for each default hero slide */
-const HERO_PHOTOS = [
-  [['excavator',72,26,1],['tractor',57,20,2],['lorry',38,28,3]],
-  [['three-wheeler',70,24,1],['mini-truck',47,30,2]],
-  [['harvester',72,26,1],['bus',44,34,2]],
-  [['excavator',46,26,1],['lorry',62,32,2],['tractor',80,18,3]],
-];
-function heroScene(v){
-  const id = svgId();
-  const sky = [['#7DB8E8','#CFE6F7','#F4E9D8'],['#F2A47A','#F8CFAE','#FBE6D4'],['#8EC5EA','#D8ECF8','#EEF6FB'],['#6FA9DB','#C3DDF2','#EAF2F8']][v];
-  let sk=''; let x=300; let seed=7+v*13;
-  const rnd = () => (seed = (seed*9301+49297)%233280)/233280;
-  while(x<1000){ const w=26+rnd()*44, h=90+rnd()*170; sk+=`<rect x="${x}" y="${300-h}" width="${w}" height="${h}" fill="${v===1?'#C9A597':'#9DB7CE'}" opacity="${.5+rnd()*.35}"/>`;
-    for(let yy=300-h+8; yy<290; yy+=14) sk+=`<rect x="${x+5}" y="${yy}" width="${w-10}" height="3" fill="#fff" opacity=".25"/>`; x+=w+4+rnd()*10; }
-  const crane = `<g stroke="#D9A21B" stroke-width="5" fill="none"><path d="M880 300 V70"/><path d="M760 76 H990"/><path d="M880 70 L830 76 M880 70 L940 76"/><path d="M960 76 V150"/></g><rect x="860" y="60" width="30" height="18" fill="#D9A21B"/>`;
-  const sets = [
-    [['trucks','lorries','#F3F4F7',330,240,1.05],['mini-trucks',null,'#E9B21C',500,262,.85],['tractors',null,'#D62B2B',600,238,.95],['buses',null,'#E5194D',700,218,1.1],['construction',null,'#F2B705',820,214,1],['farm',null,'#2F8F3A',900,236,.92],['three-wheeler',null,'#F5C400',955,272,.7]],
-    [['trucks','tippers','#E9B21C',420,226,1.25],['trucks','trailers','#A63A2B',650,218,1.35]],
-    [['trucks','tankers','#E5194D',400,232,1.15],['trucks','lorries','#1F5FD1',620,228,1.2],['mini-trucks',null,'#3B82F6',840,262,.95]],
-    [['construction',null,'#F2B705',430,222,1.2],['trucks','tippers','#D63A2F',650,226,1.25],['trucks','special','#D62B2B',860,250,.95]],
-  ][v];
-  const veh = '';   // vehicles are real photos now (see HERO_PHOTOS), the SVG only draws sky, skyline, crane and road
-  const photos = (HERO_PHOTOS[v] || []).map(([k,left,w,z]) => `<img class="hero-veh" src="${photoUrl(k)}" alt="" style="left:${left}%;width:${w}%;z-index:${z}" decoding="async"${v?' loading="lazy"':''}>`).join('');
-  return `<svg class="scene" viewBox="0 0 1000 420" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".65" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient></defs>
-    <rect width="1000" height="420" fill="url(#${id})"/>${v===1?'<circle cx="760" cy="120" r="46" fill="#FFE3AE" opacity=".9"/>':''}
-    ${sk}${v===0||v===3?crane:''}
-    <rect y="296" width="1000" height="14" fill="#86B27A"/><rect y="310" width="1000" height="110" fill="#6E727C"/><rect y="310" width="1000" height="4" fill="#C3C8D0"/>
-    <g fill="#ECEFF3">${[20,140,260,380,500,620,740,860,980].map(x=>`<rect x="${x}" y="392" width="70" height="5" rx="2"/>`).join('')}</g>
-    <g transform="translate(0 40)">${veh}</g></svg>${photos}`;
-}
+const POSTERS = ["fleet", "pickup", "freight", "quarry"];
 const HERO = [
-  {h:'India’s trusted marketplace for commercial vehicles', p:'Buy or sell verified commercial vehicles easily and securely.', cta:'Start browsing', href:'#/buy'},
-  {h:'Sell your truck to serious buyers', p:'List in minutes with photos, price and location. Chat with buyers without sharing your number.', cta:'List your vehicle', href:'#/sell'},
-  {h:'Finance help on every listing', p:'Request loan assistance on any vehicle and get offers from trusted lenders.', cta:'Browse trucks', href:'#/c/trucks'},
-  {h:'Verified sellers, private chat', p:'Every seller is checked. Your contact details stay hidden until you choose to share them.', cta:'See tippers', href:'#/list/trucks/tippers'},
+  {h:'Find your next commercial vehicle', p:'Browse trucks, tractors and more from verified sellers across India.', cta:'Start browsing', href:'#/buy'},
+  {h:'Sell your truck to serious buyers', p:'Add photos, a price and your location. Chat privately with interested buyers.', cta:'List your vehicle', href:'#/sell'},
+  {h:'Need help financing a truck?', p:'Choose a truck and request loan assistance from its listing.', cta:'Browse trucks', href:'#/c/trucks'},
+  {h:'Talk to tipper sellers', p:'Ask about payload, mileage and service records without sharing your number.', cta:'See tippers', href:'#/list/trucks/tippers'},
 ];
 
 /* ------------------------------- VIEWS ------------------------------ */
@@ -1641,7 +1633,7 @@ Views.home = () => {
       <span class="home-icons">${favBellRight()}</span>
     </div>
     <section class="hero" aria-roledescription="carousel">
-      ${slides.map((s,i)=>`<div class="hero-slide ${i===0?'on':''}" data-slide="${i}">${s.img?`<img class="hero-img" src="${esc(s.img)}" alt=""${i?' loading="lazy"':''}>`:heroScene(s.art)}<div class="hero-copy"><h2>${esc(s.h)}</h2>${s.p?`<p>${esc(s.p)}</p>`:''}${s.href&&s.cta?`<a href="${esc(s.href)}" class="btn btn-primary"${/^https?:/i.test(s.href)?' target="_blank" rel="noopener noreferrer"':''}>${esc(s.cta)}</a>`:''}</div></div>`).join('')}
+      ${slides.map((s,i)=>`<div class="hero-slide ${s.img?'':'poster'} ${i===0?'on':''}" ${i?'inert':''} data-slide="${i}"><img class="hero-img" src="${esc(s.img || "/brand/posters/" + POSTERS[s.art] + ".webp")}" alt=""${i?' loading="lazy"':' fetchpriority="high"'}><div class="hero-copy"><h2>${esc(s.h)}</h2>${s.p?`<p>${esc(s.p)}</p>`:''}${s.href&&s.cta?`<a href="${esc(s.href)}" class="btn btn-primary"${/^https?:/i.test(s.href)?' target="_blank" rel="noopener noreferrer"':''}>${esc(s.cta)}</a>`:''}</div></div>`).join('')}
       ${slides.length>1?`<div class="hero-dots">${slides.map((_,i)=>`<button class="${i===0?'on':''}" data-dot="${i}" aria-label="Slide ${i+1}"></button>`).join('')}</div>`:''}
     </section>
     <div class="cats">${CATS.map(c=>`<a class="cat" href="#/c/${c.id}"><div class="art">${catArt(c.id, c.id==='trucks'?'trailers':null, c.id==='trucks'?'#1D4ED8':c.color)}</div>${esc(c.name)}</a>`).join('')}</div>
@@ -1649,10 +1641,10 @@ Views.home = () => {
       <a href="#/buy" class="bs buy"><span class="circ">${I('cart','lg')}</span><div><h3>Buy</h3><p>Find the right commercial vehicle for your business</p></div><span class="arr">${I('right','lg')}</span></a>
       <a href="#/sell" class="bs sell"><span class="circ">${I('tag','lg')}</span><div><h3>Sell</h3><p>List your vehicle and reach thousands of buyers</p></div><span class="arr">${I('right','lg')}</span></a>
     </div>
-    <div class="sec-head"><h2>Recently uploaded</h2><a class="link" href="#/search?sort=latest">See all ${total} ${I('right','xs')}</a></div>
-    <div class="recent">${recent.map(miniCard).join('')}</div>
+    ${recent.length ? `<div class="sec-head"><h2>Recently uploaded</h2><a class="link" href="#/search?sort=latest">See all ${total} ${I('right','xs')}</a></div>
+    <div class="recent">${recent.map(miniCard).join('')}</div>` : ''}
     <div class="sec-head"><h2>Browse trucks by type</h2><a class="link" href="#/c/trucks">All types ${I('right','xs')}</a></div>
-    <div class="recent" style="grid-auto-columns:minmax(170px,1fr)">${SUBS.map(s=>`<a class="mini" href="#/c/trucks/${s.id}"><div class="thumb bg-tint-${s.tint}" style="display:grid;place-items:center;padding:8px">${catArt('trucks',s.id,s.color)}</div><div class="body"><h4>${esc(s.name)}</h4><div class="meta">${API.listings.count({category:'trucks',subtype:s.id})} vehicles</div></div></a>`).join('')}</div>
+    <div class="recent truck-types">${SUBS.map(s=>`<a class="mini" href="#/c/trucks/${s.id}"><div class="thumb bg-tint-${s.tint}">${catArt('trucks',s.id,s.color)}</div><div class="body"><h4>${esc(s.name)}</h4><div class="meta">${API.listings.count({category:'trucks',subtype:s.id})} vehicles</div></div></a>`).join('')}</div>
     <div class="card trust">
       <div><span class="t-ic">${I('shieldCheck','lg')}</span>Verified sellers on every listing</div>
       <div><span class="t-ic">${I('rupee','lg')}</span>Fair prices, open to offers</div>
@@ -1664,7 +1656,7 @@ Views.home = () => {
   </div>`,
   mount(root){
     let i = 0, timer;
-    const show = n => { i = n; $$('.hero-slide',root).forEach((s,k)=>s.classList.toggle('on',k===n)); $$('[data-dot]',root).forEach((d,k)=>d.classList.toggle('on',k===n)); };
+    const show = n => { i = n; $$('.hero-slide',root).forEach((s,k)=>{s.inert=k!==n; s.classList.toggle('on',k===n)}); $$('[data-dot]',root).forEach((d,k)=>d.classList.toggle('on',k===n)); };
     const start = () => { clearInterval(timer); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) if (slides.length > 1) timer = setInterval(()=>show((i+1)%slides.length), 5200); };
     $$('[data-dot]',root).forEach(d=>d.onclick=()=>{ show(+d.dataset.dot); start(); });
     const hero = $('.hero',root); hero.onmouseenter=()=>clearInterval(timer); hero.onmouseleave=start; start();
