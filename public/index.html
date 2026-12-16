@@ -285,8 +285,8 @@ textarea.input{height:auto;padding:12px 14px;resize:vertical;min-height:110px}
 
 /* ---------- Auth ---------- */
 .auth{min-height:calc(100vh - 40px);display:grid;grid-template-columns:1.05fr 1fr;max-width:1180px;margin:0 auto;padding:20px 18px;gap:28px;align-items:center}
-.auth-art{border-radius:24px;overflow:hidden;position:relative;min-height:560px;height:100%;background:#0F1B3D;color:#fff;padding:36px;display:flex;flex-direction:column}
-.auth-art svg.scene{position:absolute;left:0;right:0;bottom:0;width:100%;height:58%}
+.auth-art{border-radius:24px;overflow:hidden;position:relative;min-height:max-content;max-height:800px;height:100%;background:#0F1B3D;color:#fff;padding:36px 36px 0;display:flex;flex-direction:column}
+.auth-art .scene{max-width:none;width:calc(100% + 72px);height:auto;flex:none;margin:auto -36px 0;mask-image:linear-gradient(transparent,#000 28%)}
 .auth-art h2{font-size:34px;line-height:1.1;margin:30px 0 10px;font-weight:800;letter-spacing:-.025em;max-width:14ch;position:relative}
 .auth-art p{color:#C4CBE3;max-width:36ch;margin:0;position:relative}
 .auth-card{max-width:440px;width:100%;margin:0 auto}
@@ -1507,12 +1507,12 @@ function lightbox(refs, i=0){
 }
 const go = h => { if (location.hash === h) App.render(); else location.hash = h; };
 function needLogin(next){ toast('Log in to continue'); go('#/login?next=' + encodeURIComponent(next || location.hash)); }
-function supportLinks(){
+function supportLinks({showPhone = true} = {}){
   if (!Store.support) return '';
   const {phone, email} = Store.support;
   return `<section class="support-links" aria-label="Autoreboot support">
     <b>Contact Autoreboot</b>
-    <div><a href="tel:${phone.replace(/[^+0-9]/g,'')}">${I('phone','sm')} ${esc(phone)}</a>
+    <div>${showPhone ? `<a href="tel:${phone.replace(/[^+0-9]/g,'')}">${I('phone','sm')} ${esc(phone)}</a>` : ''}
     <a href="mailto:${esc(email)}">${I('msg','sm')} ${esc(email)}</a></div>
   </section>`;
 }
@@ -2247,12 +2247,10 @@ const loadGoogle = () => _gsi || (_gsi = new Promise((res, rej) => {
 Views.auth = (_, q, mode='login', role='user') => {
   const isOwner = role==='owner';
   const next = q.get('next') || (isOwner ? '#/owner' : '#/');
-  const authScene = `<svg class="scene" viewBox="0 0 600 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect y="230" width="600" height="70" fill="#1B2A55"/><rect y="228" width="600" height="3" fill="#2E4382"/>
-    <g fill="#ECEFF3" opacity=".5">${[20,120,220,320,420,520].map(x=>`<rect x="${x}" y="270" width="50" height="4" rx="2"/>`).join('')}</g>
-    <g transform="translate(-10 120) scale(1.05)">${VA.draw('trucks','tippers','#E9B21C',10)}</g><g transform="translate(250 112) scale(1.15)">${VA.draw('trucks','lorries','#E5194D',10)}</g></svg>`;
+
   return { bare:true, html: `<div class="auth">
     <div class="auth-art"><a href="#/" class="brand-mark" style="position:relative" aria-label="Autoreboot home"><img class="logo-img on-dark" src="/brand/logo-dark.png?v=truck1" alt="Autoreboot" width="320" height="82"></a>
-      <h2>${isOwner?'Run the marketplace.':mode==='login'?'Welcome back to the yard.':'Buy and sell commercial vehicles with confidence.'}</h2><p>${isOwner?'Review listings, manage members and follow up on finance requests from the owner console.':'Trucks, tippers, tractors, buses and machines from verified sellers across India — with private chat and finance help built in.'}</p>${authScene}</div>
+      <h2>${isOwner?'Run the marketplace.':mode==='login'?'Welcome back to the yard.':'Buy and sell commercial vehicles with confidence.'}</h2><p>${isOwner?'Review listings, manage members and follow up on finance requests from the owner console.':'Trucks, tippers, tractors, buses and machines from verified sellers across India — with private chat and finance help built in.'}</p><img class="scene" src="/brand/yard.webp" width="1200" height="800" alt=""></div>
     <div class="auth-card">
       <a href="#/" class="auth-brand" aria-label="Autoreboot home">${logoPair()}</a>
       <a href="#/" class="link" style="color:var(--ink-2)">${I('back','xs')} Continue browsing</a>
@@ -2272,7 +2270,7 @@ Views.auth = (_, q, mode='login', role='user') => {
         : Store.demo ? `<div class="or">or</div>
       <button class="btn btn-outline btn-block" data-demo>${I('user','sm')} Try the demo account</button>
       <p class="muted" style="font-size:13px;text-align:center;margin-top:10px">Demo: demo@autoreboot.in · demo1234</p>` : ''}
-      ${supportLinks()}
+      ${supportLinks({showPhone: mode !== 'login'})}
     </div></div>`,
   mount(root){
     $$('[data-mode]',root).forEach(b=>b.onclick=()=>go(`#/${b.dataset.mode}${next!=='#/'?'?next='+encodeURIComponent(next):''}`));
