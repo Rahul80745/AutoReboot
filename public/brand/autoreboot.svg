@@ -1,17 +1,20 @@
 <svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="130 49 1346 343" width="1346" height="343">
 <defs>
+<linearGradient id="orange" x2="0" y2="1"><stop stop-color="#ffaf13"/><stop offset="1" stop-color="#ff4d00"/></linearGradient>
+<linearGradient id="blue" x2="0" y2="1"><stop stop-color="#00baff"/><stop offset="1" stop-color="#006eff"/></linearGradient>
 <linearGradient id="sun" x2=".2" y2="1"><stop stop-color="#ffab16"/><stop offset="1" stop-color="#ff5100"/></linearGradient>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#51e4ff"/><stop offset=".55" stop-color="#1ac4ff"/><stop offset="1" stop-color="#008cff"/></linearGradient>
 <linearGradient id="arc" x2="0" y2="1"><stop stop-color="#008aff"/><stop offset="1" stop-color="#24ceff"/></linearGradient>
 <path id="o" fill-rule="evenodd" d="M935 319C908 319 888 301 890 275C891 249 912 229 938 230C965 230 981 249 979 275C977 301 960 319 935 319ZM934 295C944 295 950 286 950 274C951 261 945 254 935 254C925 254 919 262 918 274C918 286 923 295 934 295Z"/>
 <path id="t" d="M840 211Q840 209 843 208L870 202L868 232H888L886 255H867L865 284Q864 298 885 292L883 316C855 325 833 313 835 287L837 255H830L832 232H839Z"/>
 </defs>
-<g id="truck">
+<g id="truck"><g id="loop">
 <path fill="url(#sky)" d="M312 236C327 140 369 85 436 86C501 87 543 141 568 206Q545 150 514 150H464Q406 113 374 202L367 236Z"/>
 <path fill="url(#arc)" d="M340 236C355 152 386 114 434 114Q471 114 504 150H464C415 119 380 162 367 236Z"/>
 <path fill="url(#sun)" d="M312 235H367C351 342 303 390 234 384C166 378 121 297 135 218C147 147 200 97 271 88V51L346 110L272 172V141C214 154 182 209 193 267C201 310 237 338 273 323Q299 312 312 235Z"/>
 <path fill="#ff5200" opacity=".52" d="M346 110L272 172V141C214 154 182 209 193 267C201 310 237 338 273 323Q299 312 312 235H340C330 317 297 363 238 351C187 342 152 283 167 219Q191 105 346 110Z"/>
 <path d="M165 232C177 145 247 111 302 115M177 304C216 382 325 365 339 235" stroke="#ffc44e" stroke-width="3" opacity=".52" fill="none"/>
+</g><g id="cab">
 <path fill="url(#sun)" d="M344 346Q357 321 366 295H380Q398 295 398 276V189Q398 166 422 166H429V252H492L521 303V346Z"/>
 <path fill="url(#sky)" fill-rule="evenodd" d="M421 190Q421 166 444 166H510Q530 166 539 184L568 241Q575 255 575 272V315Q575 346 545 346H522C522 302 491 271 449 271H441Q421 271 421 250ZM440 194V224Q440 236 451 237L537 248Q552 249 547 234L525 191Q522 185 512 185H450Q440 185 440 194Z"/>
 <path fill="#51dfff" opacity=".48" d="M421 211Q430 235 449 237L537 248Q557 250 548 229L533 191Q577 239 574 271Q566 265 552 264L444 248Q421 245 421 225Z"/>
@@ -21,18 +24,20 @@
 <path d="M397 346A55 55 0 0 1 507 346Z"/></g>
 <circle cx="452" cy="346" r="44" fill="url(#sky)"/><circle cx="452" cy="346" r="21.5" fill="#061637"/>
 </g>
+</g>
 <g id="word">
-<g fill="#081739">
+<g fill="url(#orange)" transform="translate(28 0) skewX(-5) scale(.991 1)">
 <path fill-rule="evenodd" d="M620 317L667 205Q670 197 681 197H704L744 317H710L702 292H663L653 317ZM671 268H697L686 229Z"/>
 <path d="M746 232H776L773 280Q772 294 785 294Q798 294 799 279L801 232H830L827 282C825 333 741 331 744 281Z"/>
 <use xlink:href="#t"/><use xlink:href="#o"/>
 </g>
-<g fill="#ed0034">
-<path d="M984 317L990 243Q990 233 1001 233L1019 232L1018 241Q1030 225 1052 232L1045 257Q1019 249 1017 277L1014 317Z"/>
+<g fill="url(#blue)">
+<path fill-rule="evenodd" d="M975 319L996 197H1041Q1079 197 1079 231Q1078 260 1047 270L1072 319H1038L1016 272H1013L1005 319ZM1021 221L1016 251H1028Q1047 251 1047 234Q1047 221 1032 221Z"/>
+<g transform="translate(110 0) skewX(-5) scale(.944 1)">
 <path fill-rule="evenodd" d="M1134 283H1075Q1077 297 1092 297Q1102 297 1106 289L1131 292Q1120 320 1091 320C1062 320 1044 301 1047 273C1049 246 1069 229 1094 229Q1141 231 1134 283ZM1076 265H1107C1106 246 1081 246 1076 265Z"/>
 <path fill-rule="evenodd" d="M1137 317L1145 208Q1145 202 1151 201L1175 197L1172 236C1199 219 1234 239 1230 277C1227 316 1192 330 1166 311L1165 317ZM1185 295C1205 295 1209 254 1187 254C1166 254 1163 295 1185 295Z"/>
 <use xlink:href="#o" x="344"/><use xlink:href="#o" x="437"/><use xlink:href="#t" x="586"/>
-</g></g>
+</g></g></g>
 <g id="tagline" fill="#081739" font-family="DejaVu Sans" font-weight="bold" font-size="24" letter-spacing="4.5">
 <text x="623" y="363">BUY</text><text x="739" y="363">SELL</text><text x="864" y="363">FINANCE</text><text x="1066" y="363">COMMERCIAL VEHICLES</text>
 <g fill="#ed0034"><circle cx="711" cy="354" r="4.6"/><circle cx="836" cy="354" r="4.6"/><circle cx="1038" cy="354" r="4.6"/></g></g>

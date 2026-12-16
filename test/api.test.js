@@ -500,7 +500,7 @@ test('owner chooses which blocks of the vehicle page are shown', async () => {
 test('brand assets: logo files, favicon, share image URL', async () => {
   const html = await (await fetch(base + '/')).text();
   assert.match(html, /<link rel="icon" type="image\/png" href="\/brand\/favicon.png\?v=truck1">/);
-  assert.match(html, new RegExp(`og:image" content="${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/brand/og-image.png\\?v=truck1"`));
+  assert.match(html, new RegExp(`og:image" content="${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/brand/og-image.png\\?v=truck2"`));
   assert.ok(!html.includes('__ORIGIN__'));
   for (const f of ['logo.png', 'logo-dark.png', 'logo-full.png', 'logo-dark-full.png', 'mark.png', 'icon-192.png', 'icon.png', 'favicon.png', 'apple-touch-icon.png', 'og-image.png']) {
     const r = await fetch(`${base}/brand/${f}`);
@@ -520,10 +520,10 @@ test('vehicle photos and intro animation are served', async () => {
   }
   const html = await (await fetch(base + '/')).text();
   assert.match(html, /<dialog id="intro"/);
-  assert.match(html, /animation:introExit 3s/);
+  assert.match(html, /animation:introExit 4s/);
   assert.doesNotMatch(html, /ar_intro/);
   const intro = html.match(/<dialog id="intro"[^]*?<\/dialog>/)[0];
-  assert.ok(intro.includes('/brand/logo-full.png'));
+  for (const part of ['cab', 'loop', 'word']) assert.ok(intro.includes('/brand/autoreboot.svg?v=truck2#' + part));
   assert.doesNotMatch(intro, /<video|\.mp4|cabAR/i);
   const catalog = html.match(/const BRAND_SERIES = ([^;]+);/)[1];
   const paths = [...catalog.matchAll(/'([a-z/-]+)':\[(.+)\]/g)].flatMap(([,group,rows]) =>

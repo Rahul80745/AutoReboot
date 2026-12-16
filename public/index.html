@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Autoreboot">
 <meta property="og:title" content="Autoreboot · Commercial Vehicle Marketplace">
 <meta property="og:description" content="Buy, sell and finance trucks, tractors, buses and construction machines across India.">
-<meta property="og:image" content="__ORIGIN__/brand/og-image.png?v=truck1">
+<meta property="og:image" content="__ORIGIN__/brand/og-image.png?v=truck2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -523,25 +523,42 @@ img.veh-ph{object-fit:contain!important;padding:5% 7%;background:radial-gradient
 :root[data-theme="dark"] img.veh-ph{background:radial-gradient(120% 90% at 50% 0%,#232B47 0%,#171D33 100%)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) img.veh-ph{background:radial-gradient(120% 90% at 50% 0%,#232B47 0%,#171D33 100%)}}
 
-/* Three-second opening, independent of in-app navigation. */
-#intro{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:white}
-#intro[open]{display:grid;place-items:center;animation:introExit 3s both}
+/* Four-second opening, independent of in-app navigation. */
+#intro{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:radial-gradient(ellipse 35% 42%,#173e73,#0a1b3b)}
+#intro[open]{display:grid;place-items:center;animation:introExit 4s both}
 #intro::backdrop{background:transparent}
 html:has(#intro[open]){overflow:hidden}
-.in-stage{width:min(92vw,600px,122vh);overflow:visible}
-.in-drive{animation:arrive .82s cubic-bezier(.18,.64,.27,1) both}
-.in-spin{transform-origin:215px 199px;animation:roll 1.1s ease-out both}
-.in-haul{animation:arrive .85s cubic-bezier(.24,.62,.28,1) .54s both}
-.in-haul.second{animation-delay:.81s}
-.in-line{animation:stamp .55s ease-out 1.53s both}
-.in-glint{animation:polish .76s ease-in-out 1.89s both}
-.in-skip{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));background:white;border:1px solid #dce2ea;border-radius:24px;color:#324660;font:600 13px system-ui;padding:0 18px;min-height:44px}
+.in-stage{display:flex;width:min(87vw,1200px,148vh);align-items:center;gap:3%;color:white}
+.in-mark{width:27%;overflow:visible;animation:settle .58s cubic-bezier(.65,0,.23,1) 2s both}
+.in-drive{animation:arrive .66s cubic-bezier(.16,.7,.25,1) both}
+.in-trail{animation:trail .52s .12s both}
+.in-trace{stroke-dasharray:1;animation:trace 1s .86s linear both}
+.in-spark{offset-path:path("M559 193 Q442 -2 365 155 C325 233 349 338 253 354 C134 357 119 125 290 113 L340 110");animation:spark 1s .86s linear both;filter:drop-shadow(0 0 16px orange)}
+.in-ring{transform-origin:340px 110px;animation:pulse .5s 1.8s both}
+.in-copy{width:70%;text-align:center;transform:translateY(12%)}
+.in-word{display:block;width:100%;animation:reveal .78s 2.19s both linear}
+.in-tag{font:700 clamp(9px,1.68vw,23px)/1.7 system-ui;letter-spacing:.2em;margin-top:3%;animation:reveal .62s 2.86s both linear}
+.in-copy:after{content:"";display:block;height:2px;margin-top:2%;background:linear-gradient(90deg,#ff9130,#0af);animation:extend .56s 2.6s both}
+.in-skip{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));background:#ffffff0a;border:1px solid #ffffff40;border-radius:24px;color:white;font:600 13px system-ui;padding:0 18px;min-height:44px}
 .in-skip:focus-visible{outline:2px solid #009bea;outline-offset:3px}
-@keyframes roll{0%{transform:rotate(-600deg);opacity:1}100%{transform:rotate(0);opacity:0}}
-@keyframes arrive{0%{transform:translateX(calc(-50vw - 350px))}90%{transform:translateX(4px)}100%{transform:translateX(0)}}
-@keyframes stamp{from{clip-path:inset(0 68% 0 0)}to{clip-path:inset(0)}}
-@keyframes polish{from{transform:translateX(-250px)}to{transform:translateX(710px)}}
-@keyframes introExit{0%,88%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes settle{from{transform:translateX(135%)}}
+@keyframes riseMark{from{transform:translateY(48%) scale(1.08)}}
+@keyframes arrive{from{transform:translateX(-80vw)}80%{transform:translateX(10px)}}
+@keyframes trail{0%,100%{opacity:0}50%{opacity:.45}}
+@keyframes trace{from{stroke-dashoffset:1;stroke-width:78}80%{stroke-width:78}to{stroke-dashoffset:0;stroke-width:146}}
+@keyframes spark{0%,100%{opacity:0}15%,90%{opacity:1}to{offset-distance:100%}}
+@keyframes pulse{from{transform:scale(.05);opacity:0}22%{opacity:1}to{transform:scale(1.4);opacity:0}}
+@keyframes reveal{from{clip-path:inset(0 100% 0 0);transform:translateY(10%)}to{clip-path:inset(0)}}
+@keyframes extend{from{transform:scaleX(0)}}
+@keyframes introExit{0%,94%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(orientation:portrait){
+  .in-stage{flex-direction:column;width:min(87vw,68vh);gap:5vh}
+  .in-mark{width:55%;animation-name:riseMark}
+  .in-copy{width:100%;transform:none}
+  .in-tag{font-size:min(3vw,2.3vh);margin-top:5%}
+  .in-tag span{display:block}
+  .in-tag b{display:none}
+}
 @media(prefers-reduced-motion:reduce){#intro[open]{display:none}}
 
 /* =====================================================================
@@ -779,40 +796,31 @@ textarea.input{border-radius:18px}
 </head>
 <body>
 <dialog id="intro" aria-label="Welcome to Autoreboot">
-  <svg class="in-stage" viewBox="0 0 600 410" role="img" aria-label="Autoreboot • Buy • Sell • Finance • Commercial Vehicles">
-    <defs>
-      <!-- All four layers come from the same brand artwork. -->
-      <image id="introLogo" href="/brand/logo-full.png?v=truck1" width="900" height="230"/>
-      <clipPath id="introTruck"><rect width="310" height="230"/></clipPath>
-      <clipPath id="introAuto"><rect x="320" y="90" width="250" height="96"/></clipPath>
-      <clipPath id="introReboot"><rect x="570" y="90" width="330" height="96"/></clipPath>
-      <clipPath id="introTag"><rect x="320" y="190" width="580" height="40"/></clipPath>
-      <linearGradient id="introShine">
-        <stop stop-color="white" stop-opacity="0"/>
-        <stop offset=".65" stop-color="white" stop-opacity=".72"/>
-        <stop offset="1" stop-color="white" stop-opacity="0"/>
-      </linearGradient>
-    </defs>
-    <g transform="translate(150 10)">
+  <div class="in-stage" aria-hidden="true">
+    <svg class="in-mark" viewBox="130 49 446 343">
+      <mask id="introArc" maskUnits="userSpaceOnUse" x="120" y="35" width="470" height="370">
+        <path class="in-trace" pathLength="1" stroke="white" stroke-width="134" fill="none" d="M610 260 L559 193 Q442 -2 365 155 C325 233 349 338 253 354 C134 357 119 125 290 113 L362 110"/>
+      </mask>
       <g class="in-drive">
-        <use href="#introLogo" clip-path="url(#introTruck)"/>
-        <path class="in-spin" d="M194 199a21 21 0 0 1 21-21" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path class="in-trail" d="M-80 198H250M26 251H295M125 303H272" stroke="#6aabed" stroke-width="4"/>
+        <use href="/brand/autoreboot.svg?v=truck2#cab"/>
       </g>
-    </g>
-    <g transform="translate(-313 160)">
-      <g class="in-haul"><use href="#introLogo" clip-path="url(#introReboot)"/></g>
-      <g class="in-haul second"><use href="#introLogo" clip-path="url(#introAuto)"/></g>
-      <g class="in-line"><use href="#introLogo" clip-path="url(#introTag)"/></g>
-    </g>
-    <path class="in-glint" fill="url(#introShine)" d="M0 0H80L235 405H155Z"/>
-  </svg>
+      <use href="/brand/autoreboot.svg?v=truck2#loop" mask="url(#introArc)"/>
+      <circle class="in-spark" r="19" fill="#fff6cc"/>
+      <circle class="in-ring" cx="340" cy="110" r="125" stroke="#ffc679" stroke-width="5" fill="none"/>
+    </svg>
+    <div class="in-copy">
+      <svg class="in-word" viewBox="610 192 870 134"><use href="/brand/autoreboot.svg?v=truck2#word"/></svg>
+      <div class="in-tag">BUY • SELL • FINANCE <b>•</b> <span>COMMERCIAL VEHICLES</span></div>
+    </div>
+  </div>
   <button class="in-skip" type="button">Skip ›</button>
 </dialog>
 <script>
 (() => {
   const intro = document.getElementById('intro');
   if (!intro.showModal || matchMedia('(prefers-reduced-motion: reduce)').matches) return intro.remove();
-  const timer = setTimeout(finish, 3200);
+  const timer = setTimeout(finish, 4200);
   function finish(){
     clearTimeout(timer);
     intro.close();
@@ -1516,7 +1524,7 @@ function supportLinks({showPhone = true} = {}){
     <a href="mailto:${esc(email)}">${I('msg','sm')} ${esc(email)}</a></div>
   </section>`;
 }
-const logoPair = () => `<img class="logo-img lt" src="/brand/logo.png?v=truck1" alt="Autoreboot" width="174" height="44"><img class="logo-img dk" src="/brand/logo-dark.png?v=truck1" alt="Autoreboot" width="174" height="44">`;
+const logoPair = () => `<img class="logo-img lt" src="/brand/logo.png?v=truck2" alt="Autoreboot" width="174" height="44"><img class="logo-img dk" src="/brand/logo-dark.png?v=truck2" alt="Autoreboot" width="174" height="44">`;
 const brandLogo = (b, size=84) => { const m=BRAND_META[b]||{mono:b.slice(0,2),color:'#374151',label:b}; return `<div class="brand-logo" style="width:${size}px;height:${size}px;color:${m.color}">${esc(m.mono)}<span style="color:var(--ink-2)">${esc(m.label.split(' ')[0])}</span></div>`; };
 const avatar = (u, cls='') => u ? `<div class="avatar ${cls}" style="background:${u.color}">${esc(u.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>` : `<div class="avatar ghost ${cls}">${I('user')}</div>`;
 const metaLine = parts => `<div class="meta">${parts.filter(Boolean).map(esc).join('<i></i>')}</div>`;
@@ -2249,8 +2257,8 @@ Views.auth = (_, q, mode='login', role='user') => {
   const next = q.get('next') || (isOwner ? '#/owner' : '#/');
 
   return { bare:true, html: `<div class="auth">
-    <div class="auth-art"><a href="#/" class="brand-mark" style="position:relative" aria-label="Autoreboot home"><img class="logo-img on-dark" src="/brand/logo-dark.png?v=truck1" alt="Autoreboot" width="320" height="82"></a>
-      <h2>${isOwner?'Run the marketplace.':mode==='login'?'Welcome back to the yard.':'Buy and sell commercial vehicles with confidence.'}</h2><p>${isOwner?'Review listings, manage members and follow up on finance requests from the owner console.':'Trucks, tippers, tractors, buses and machines from verified sellers across India — with private chat and finance help built in.'}</p><img class="scene" src="/brand/yard.webp" width="1200" height="800" alt=""></div>
+    <div class="auth-art"><a href="#/" class="brand-mark" style="position:relative" aria-label="Autoreboot home"><img class="logo-img on-dark" src="/brand/logo-dark.png?v=truck2" alt="Autoreboot" width="320" height="82"></a>
+      <h2>${isOwner?'Run the marketplace.':mode==='login'?'Welcome back to the yard.':'Buy and sell commercial vehicles with confidence.'}</h2><p>${isOwner?'Review listings, manage members and follow up on finance requests from the owner console.':'Trucks, tippers, tractors, buses and machines from verified sellers across India — with private chat and finance help built in.'}</p><img class="scene" src="/brand/yard.webp?v=2" width="1200" height="800" alt=""></div>
     <div class="auth-card">
       <a href="#/" class="auth-brand" aria-label="Autoreboot home">${logoPair()}</a>
       <a href="#/" class="link" style="color:var(--ink-2)">${I('back','xs')} Continue browsing</a>
