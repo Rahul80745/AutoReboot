@@ -515,7 +515,9 @@ test('vehicle photos and intro animation are served', async () => {
   assert.match(html, /<dialog id="intro"/);
   assert.match(html, /animation:introExit 3s/);
   assert.doesNotMatch(html, /ar_intro/);
-  assert.match(html, /class="in-haul second"/);
+  const intro = html.match(/<dialog id="intro"[^]*?<\/dialog>/)[0];
+  assert.ok(intro.includes('/brand/logo-full.png'));
+  assert.doesNotMatch(intro, /<video|\.mp4|cabAR/i);
   const catalog = html.match(/const BRAND_SERIES = ([^;]+);/)[1];
   const paths = [...catalog.matchAll(/'([a-z/-]+)':\[(.+)\]/g)].flatMap(([,group,rows]) =>
     [...rows.matchAll(/\['([^']+)',/g)].map(([,brand]) =>
