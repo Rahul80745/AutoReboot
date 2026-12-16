@@ -630,10 +630,24 @@ textarea.input{border-radius:18px}
 .bs.sell{background:linear-gradient(120deg,var(--green-50),var(--surface))}
 .bs.buy h3,.bs.buy .arr{color:color-mix(in srgb,var(--primary) 60%,var(--ink))}
 .bs.sell h3,.bs.sell .arr{color:color-mix(in srgb,var(--green) 55%,var(--ink))}
-.truck-types.recent{grid-auto-columns:minmax(172px,1fr);align-items:start}
-.truck-types .thumb{position:relative;width:100%}
-.truck-types .thumb>*{position:absolute;inset:0;padding:10px;object-fit:contain}
-.truck-types h4{white-space:normal}
+.truck-types{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:4px 0 8px}
+.truck-type{flex:1 0 172px;align-self:flex-start;height:fit-content;overflow:hidden;border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);transition:transform .18s}
+.truck-type:hover{transform:translateY(-3px)}
+.truck-type .truck-image{height:clamp(112px,11vw,210px);padding:10px}
+.truck-type .truck-image>*{display:block;width:100%;height:100%;object-fit:contain}
+.truck-type h4{margin:0;padding:12px 14px 3px;font-size:clamp(14px,1vw,18px)}
+.truck-type .meta{padding:0 14px 14px}
+@media(min-width:1200px){
+  .wrap.home-width{max-width:none;padding-inline:2vw}
+  .home-width .cat .art{height:clamp(82px,7vw,155px)}
+  .home-width .cat{font-size:clamp(14px,.94vw,18px)}
+  .home-width .recent{grid-auto-columns:clamp(210px,18vw,360px)}
+  .home-width .hero{height:max(420px,31vw);max-height:none;aspect-ratio:auto}
+  .home-width .poster .hero-img{width:77%}
+  .home-width .poster .hero-copy{padding-right:55%;background:linear-gradient(90deg,#081326 23%,rgba(8,19,38,.82) 35%,transparent 59%)}
+  .home-width .poster h2{font-size:clamp(40px,3.1vw,76px)}
+  .home-width .poster p{font-size:clamp(16px,1.15vw,24px);max-width:40ch;margin-bottom:1.3em}
+}
 .bs .circ{box-shadow:0 10px 22px -8px rgba(16,27,59,.35)}
 .bs.buy .circ{background:var(--grad)}
 .bs.sell .circ{background:linear-gradient(135deg,#27B766,#138A43)}
@@ -1585,7 +1599,7 @@ const favBellRight = () => `<a href="#/favorites" class="icon-btn" style="color:
 function globalBar(active){
   const me = API.auth.me(); const isOwner = API.auth.isOwner();
   const link = (h, n, k) => `<a href="${h}" class="${active===k?'on':''}">${n}</a>`;
-  return `<div class="gbar"><div class="wrap topbar-in">
+  return `<div class="gbar"><div class="wrap topbar-in ${active==='home'?'home-width':''}">
     <a href="#/" class="brand-mark" aria-label="Autoreboot home">${logoPair()}</a>
     <nav class="desk-nav">${link('#/','Home','home')}${link('#/buy','Buy','buy')}${link('#/search','Search','search')}${isOwner ? link('#/owner','Owner dashboard','owner') : link('#/sell','Sell','sell')+link('#/messages','Messages','messages')}</nav>
     <div style="flex:1"></div>
@@ -1625,7 +1639,7 @@ Views.home = () => {
   const recent = API.listings.querySync({}).slice(0, 12);
   const total = API.listings.count({});
   return { nav:'home', html: `
-  <div class="wrap page" style="padding-top:4px">
+  <div class="wrap page home-width" style="padding-top:4px">
     <a href="#/" class="m-brand" aria-label="Autoreboot home">${logoPair()}</a>
     <div class="home-top">
       <button class="icon-btn" data-drawer aria-label="Menu">${I('menu')}</button>
@@ -1644,7 +1658,7 @@ Views.home = () => {
     ${recent.length ? `<div class="sec-head"><h2>Recently uploaded</h2><a class="link" href="#/search?sort=latest">See all ${total} ${I('right','xs')}</a></div>
     <div class="recent">${recent.map(miniCard).join('')}</div>` : ''}
     <div class="sec-head"><h2>Browse trucks by type</h2><a class="link" href="#/c/trucks">All types ${I('right','xs')}</a></div>
-    <div class="recent truck-types">${SUBS.map(s=>`<a class="mini" href="#/c/trucks/${s.id}"><div class="thumb bg-tint-${s.tint}">${catArt('trucks',s.id,s.color)}</div><div class="body"><h4>${esc(s.name)}</h4><div class="meta">${API.listings.count({category:'trucks',subtype:s.id})} vehicles</div></div></a>`).join('')}</div>
+    <div class="truck-types">${SUBS.map(s=>`<a class="truck-type" href="#/c/trucks/${s.id}"><div class="truck-image bg-tint-${s.tint}">${catArt('trucks',s.id,s.color)}</div><h4>${esc(s.name)}</h4><div class="meta">${API.listings.count({category:'trucks',subtype:s.id})} vehicles</div></a>`).join('')}</div>
     <div class="card trust">
       <div><span class="t-ic">${I('shieldCheck','lg')}</span>Verified sellers on every listing</div>
       <div><span class="t-ic">${I('rupee','lg')}</span>Fair prices, open to offers</div>
