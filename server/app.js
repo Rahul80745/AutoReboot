@@ -155,7 +155,8 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     res.set({
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
-      'Referrer-Policy': 'same-origin',
+      // Google Identity Services checks the site origin on its cross-origin button request.
+      'Referrer-Policy': process.env.GOOGLE_CLIENT_ID ? 'strict-origin-when-cross-origin' : 'same-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
       ...(isProd && (req.secure || req.headers['x-forwarded-proto'] === 'https') ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
       'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'",

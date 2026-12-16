@@ -340,6 +340,7 @@ test('continue with Google creates, links and protects accounts', async () => {
       for (const c of r.headers.getSetCookie?.() || []) cookie = c.split(';')[0];
       return { status: r.status, data: await r.json().catch(() => null) };
     };
+    assert.equal((await fetch(gbase, { method: 'HEAD' })).headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     assert.equal((await call('GET', '/api/bootstrap')).data.googleClientId, 'client-123');
     assert.equal((await call('POST', '/api/auth/google', { credential: 'junk' })).status, 401);
     const first = await call('POST', '/api/auth/google', { credential: mint({ sub: 'g-100', email: 'newbie@gmail.com', name: 'New Bie' }) });
