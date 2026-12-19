@@ -2266,7 +2266,6 @@ Views.profile = ({tab}) => {
   if (tab==='settings'){
     const dark = document.documentElement.dataset.theme==='dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
     body = `<div class="card" style="overflow:hidden">
-      <a class="set-row" href="#/profile/edit"><span class="s-ic">${I('edit')}</span><b class="grow">Edit profile</b>${I('right','sm')}</a>
       <button class="set-row" data-theme-toggle><span class="s-ic">${I(dark?'moon':'sun')}</span><span class="grow"><b>Dark mode</b><small>Easier on the eyes at night</small></span><span class="toggle ${dark?'on':''}"></span></button>
       <button class="set-row" data-pw><span class="s-ic">${I('lock')}</span><span class="grow"><b>Change password</b><small>Use at least 8 characters</small></span>${I('right','sm')}</button>
       <button class="set-row" data-export><span class="s-ic">${I('doc')}</span><span class="grow"><b>Download my data</b><small>Your listings, chats and requests as a JSON file</small></span>${I('right','sm')}</button>
