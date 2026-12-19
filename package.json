@@ -5,7 +5,9 @@
   "description": "Autoreboot — full-stack commercial vehicle marketplace (Express + SQLite, owner & user sign-in)",
   "type": "module",
   "main": "server/index.js",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --watch --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
@@ -13,6 +15,7 @@
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "jose": "^6.3.1"
   }
 }

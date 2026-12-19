@@ -1,3 +1,4 @@
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import express from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -20,6 +21,15 @@ import {
 } from './catalog.js';
 import { GROUPS, CUSTOM_TYPES, REQUIRABLE } from './form-defaults.js';
 
+const appleKeys = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
+
+// Native clients keep their own session in the OS keychain. Browser sessions stay HttpOnly.
+function startSession(req, res, id) {
+  const token = createSession(id);
+  if (req.get('X-AutoReboot-Client') === 'native' && !req.get('Origin')) {
+    res.set('Cache-Control', 'no-store').set('X-AutoReboot-Session', token);
+  } else setSessionCookie(req, res, token);
+}
 const here = path.dirname(fileURLToPath(import.meta.url));
 const AVATAR_COLORS = ['#E5194D', '#2563EB', '#138A43', '#7C3AED', '#D97706', '#0891B2', '#DB2777'];
 
@@ -192,7 +202,9 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   });
 
   app.use((req, res, next) => {
-    const token = parseCookies(req.headers.cookie)[COOKIE];
+    const token = req.headers.authorization
+      ? /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1]
+      : parseCookies(req.headers.cookie)[COOKIE];
     req.token = token;
     req.user = userForToken(token);
     next();
@@ -238,7 +250,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
                 VALUES (?, 'user', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, name, email, phone, salt, hash, str(req.body.city, 80), state, AVATAR_COLORS[count % AVATAR_COLORS.length], Date.now(), Date.now());
     notify(id, { title: 'Welcome to Autoreboot', body: 'Your account is ready. Browse verified commercial vehicles or list your own.', link: '#/', icon: 'sparkle' });
-    setSessionCookie(req, res, createSession(id));
+    startSession(req, res, id);
     res.status(201).json({ user: userRow(db.prepare('SELECT * FROM users WHERE id = ?').get(id)) });
   }));
 
@@ -256,7 +268,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     }
     if (u.status !== 'active') throw new HttpError(403, 'This account has been suspended. Contact support.');
     db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(Date.now(), u.id);
-    setSessionCookie(req, res, createSession(u.id));
+    startSession(req, res, u.id);
     res.json({ user: userRow(u) });
   }));
 
@@ -280,9 +292,47 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
       notify(id, { title: 'Welcome to Autoreboot', body: 'Your account is ready. Add your mobile number in Profile → Edit profile so buyers and our finance team can reach you.', link: '#/profile/edit', icon: 'sparkle' });
       u = { id };
     }
-    setSessionCookie(req, res, createSession(u.id));
+    startSession(req, res, u.id);
     res.json({ user: userRow(db.prepare('SELECT * FROM users WHERE id = ?').get(u.id)) });
   }));
+
+  api.post('/auth/apple', authLimiter, wrap(async (req, res) => {
+    const audience = process.env.APPLE_BUNDLE_ID;
+    if (!audience) throw new HttpError(503, 'Apple sign-in is not configured');
+    let claims;
+    try {
+      const result = await jwtVerify(req.body.identityToken, appleKeys, {
+        issuer: 'https://appleid.apple.com', audience, algorithms: ['RS256'],
+        requiredClaims: ['exp','sub','iat'], maxTokenAge: '10m'
+      });
+      claims = result.payload;
+    } catch { throw new HttpError(401, 'Please sign in with Apple again.'); }
+    let u = db.prepare('SELECT * FROM users WHERE apple_sub = ?').get(claims.sub);
+    if (!u) {
+      const email = str(claims.email, 120).toLowerCase();
+      if (!EMAIL_RE.test(email) || ![true, 'true'].includes(claims.email_verified)) throw bad('A verified Apple email is required.');
+      if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) throw bad('This email already has an account. Use your original sign-in method.');
+      const id = uid('u_');
+      db.prepare("INSERT INTO users (id,role,name,email,phone,salt,pass_hash,color,created_at,apple_sub) VALUES (?, 'user', ?, ?, NULL, '', '!', ?, ?, ?)").run(
+        id, str(req.body.name,80) || 'AutoReboot user', email, AVATAR_COLORS[0], Date.now(), claims.sub);
+      u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    }
+    if (u.status !== 'active' || u.role !== 'user' || u.is_bot) throw new HttpError(403, 'Account unavailable');
+    db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(Date.now(), u.id);
+    startSession(req, res, u.id);
+    res.json({ user: userRow(u) });
+  }));
+
+  api.put('/devices', needUser, (req, res) => {
+    const token = req.body?.token;
+    const session = crypto.createHash('sha256').update(req.token).digest('hex');
+    if (token === null) db.prepare('DELETE FROM push_devices WHERE session_hash=?').run(session);
+    else {
+      if (typeof token !== 'string' || !/^(Expo|Exponent)PushToken\[[a-zA-Z0-9_-]{10,160}\]$/.test(token)) return res.status(400).json({ error: 'Invalid device' });
+      db.prepare('INSERT OR REPLACE INTO push_devices (token, session_hash) VALUES (?, ?)').run(token, session);
+    }
+    res.json({ok:true});
+  });
 
   api.post('/auth/logout', (req, res) => {
     destroySession(req.token);
@@ -355,7 +405,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     const changed = db.prepare(`SELECT l.* FROM listings l JOIN users u ON u.id = l.seller_id WHERE ${visible} AND l.updated_at >= ?`)
       .all(meId, lsince).map(listingRow);
 
-    const out = { now: Date.now(), demo, support, googleClientId: process.env.GOOGLE_CLIENT_ID || '', user: me ? userRow(me) : null, listings: changed, listingIds: ids, formFields: allFormFields(), banners: publicBanners(), layoutHidden: getSetting('detail_layout_hidden', []) };
+    const out = { now: Date.now(), demo, support, appleBundleId: process.env.APPLE_BUNDLE_ID || '', googleClientId: process.env.GOOGLE_CLIENT_ID || '', user: me ? userRow(me) : null, listings: changed, listingIds: ids, formFields: allFormFields(), banners: publicBanners(), layoutHidden: getSetting('detail_layout_hidden', []) };
     if (me && me.role === 'owner') out.ownerCounts = { financeNew: db.prepare("SELECT COUNT(*) c FROM finance_requests WHERE status = 'new'").get().c };
     const userIds = new Set(db.prepare(`SELECT DISTINCT l.seller_id id FROM listings l JOIN users u ON u.id = l.seller_id WHERE ${visible}`).all(meId).map((r) => r.id));
     if (me && me.role === 'user') {

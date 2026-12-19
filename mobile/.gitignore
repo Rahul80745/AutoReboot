@@ -1,0 +1,15 @@
+.expo/
+dist/
+web-dist/
+android/
+ios/
+*.jks
+*.p8
+*.keystore
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+.env*
+credentials.json
+
+dist-final/

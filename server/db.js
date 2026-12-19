@@ -177,6 +177,11 @@ if (!db.prepare('PRAGMA table_info(finance_requests)').all().some((c) => c.name 
   db.exec("ALTER TABLE finance_requests ADD COLUMN email TEXT NOT NULL DEFAULT ''");
   db.exec("ALTER TABLE finance_requests ADD COLUMN mail_status TEXT NOT NULL DEFAULT 'skipped'");
 }
+if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'apple_sub')) {
+  db.exec('ALTER TABLE users ADD COLUMN apple_sub TEXT');
+}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_apple ON users(apple_sub) WHERE apple_sub IS NOT NULL');
+db.exec('CREATE TABLE IF NOT EXISTS push_devices (token TEXT PRIMARY KEY, session_hash TEXT UNIQUE NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE)');
 if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'photo_version')) {
   db.exec('ALTER TABLE users ADD COLUMN photo_version TEXT');
 }
@@ -262,6 +267,20 @@ export function notify(userId, n) {
   db.prepare('INSERT INTO notifications (id,user_id,title,body,link,icon,read,created_at) VALUES (?,?,?,?,?,?,0,?)')
     .run(uid('n_'), userId, n.title, n.body || '', n.link || '#/', n.icon || 'bell', Date.now());
   publish(userId, 'sync'); // wake any open tab so the new notification / message shows instantly
+  // Only send generic reminders to opted-in, unexpired sessions. No chat or finance details.
+  const devices = db.prepare('SELECT token FROM push_devices JOIN sessions ON token_hash=session_hash WHERE user_id=? AND expires_at>? LIMIT 20').all(userId,Date.now());
+  if (devices.length) {
+    const headers = {'Content-Type':'application/json'};
+    if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = 'Bearer ' + process.env.EXPO_ACCESS_TOKEN;
+    fetch('https://exp.host/--/api/v2/push/send', {
+      method:'POST', headers, signal:AbortSignal.timeout(5000),
+      body:JSON.stringify(devices.map(({token})=>({to:token,title:'AutoReboot',body:'You have a new notification',sound:'default'})))
+    }).then(res => res.json()).then(({data}) => {
+      data?.forEach((ticket,i) => {
+        if (ticket.details?.error === 'DeviceNotRegistered') db.prepare('DELETE FROM push_devices WHERE token=?').run(devices[i].token);
+      });
+    }).catch(()=>console.warn('Mobile notification delivery failed'));
+  }
   // keep the table bounded per user
   db.prepare(`DELETE FROM notifications WHERE user_id = ? AND id NOT IN
     (SELECT id FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 200)`).run(userId, userId);

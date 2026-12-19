@@ -561,3 +561,33 @@ test('profile photos are private to the current user', async () => {
   assert.equal((await b('GET', path)).status, 404);
   assert.equal((await client()('GET', path)).status, 401);
 });
+
+test('mobile and web share records but use independent, revocable sessions', async () => {
+  const web = client();
+  const person = { ...newUser, email:'mobile@example.com',phone:'9123456211' };
+  assert.equal((await web('POST','/api/auth/register',person)).status,201);
+  const session = await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','X-AutoReboot-Client':'native'},body:JSON.stringify({id:person.email,password:person.password})});
+  const token = session.headers.get('x-autoreboot-session');
+  assert.ok(token);
+  assert.equal(session.headers.get('set-cookie'),null);
+  const call = (path, method='GET',body) => fetch(base+'/api/'+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await (await call('auth/me')).json()).user.email,person.email);
+  const create = await call('listings','POST',{...vehicle,title:'Mobile listing'});
+  assert.equal(create.status,201);
+  const {listing} = await create.json();
+  const bootstrap = (await web('GET','/api/bootstrap')).data;
+  assert.ok(bootstrap.listings.some(x=>x.id===listing.id));
+  assert.equal((await web('PATCH','/api/auth/me',{city:'Hyderabad'})).status,200);
+  assert.equal((await (await call('bootstrap')).json()).user.city,'Hyderabad');
+  const buyer=client();
+  await buyer('POST','/api/auth/register',{...newUser, email:'second-mobile@example.com',phone:'9123456212'});
+  const chat=(await buyer('POST','/api/chats',{listingId:listing.id})).data;
+  await buyer('POST','/api/chats/'+chat.id+'/messages',{text:'Available?'});
+  assert.ok((await (await call('bootstrap')).json()).messages.some(m=>m.chatId===chat.id&&m.text==='Available?'));
+  assert.equal((await call('devices','PUT',{token:'wrong'})).status,400);
+  assert.equal((await call('devices','PUT',{token:'ExponentPushToken[local_test_only]'})).status,200);
+  await call('auth/logout','POST',{});
+  assert.equal((await call('devices','PUT',{token:null})).status,401);
+  assert.equal((await (await call('auth/me')).json()).user,null);
+  assert.equal((await web('GET','/api/auth/me')).data.user.email,person.email);
+});
