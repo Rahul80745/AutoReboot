@@ -537,3 +537,27 @@ test('vehicle photos and intro animation are served', async () => {
     await r.arrayBuffer();
   }
 });
+
+test('profile photos are private to the current user', async () => {
+  const path = '/api/auth/me/photo';
+  const a = client(), b = client();
+  assert.equal((await a('PUT', path, {})).status, 401);
+  for (const [account, n] of [[a,1],[b,2]]) {
+    const data = { ...newUser, phone: '985432100' + n, email: 'photo' + n + '@example.com' };
+    assert.equal((await account('POST', '/api/auth/register', data)).status, 201);
+  }
+  for (const image of ['data:image/jpeg;base64,Zm9v', 'data:image/svg+xml;base64,AAAA', 'x'.repeat(350001)]) {
+    assert.equal((await a('PUT', path, {image})).status, 400);
+  }
+  const jpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+  const save = await a('PUT', path, { image: 'data:image/jpeg;base64,' + jpeg });
+  assert.equal(save.status, 200);
+  assert.ok(save.data.photoVersion);
+  assert.equal((await a('GET', '/api/bootstrap')).data.user.photoVersion, save.data.photoVersion);
+  const res = await fetch(base + path, {headers:{cookie:a.cookie()}});
+  assert.equal(res.headers.get('content-type'), 'image/jpeg');
+  assert.match(res.headers.get('cache-control'), /no-store/);
+  assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), jpeg);
+  assert.equal((await b('GET', path)).status, 404);
+  assert.equal((await client()('GET', path)).status, 401);
+});

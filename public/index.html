@@ -746,6 +746,23 @@ textarea.input{border-radius:18px}
 .conv{border-radius:0}
 
 /* profile, owner */
+.avatar img{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;border-radius:50%}
+.profile-photo{position:relative;flex:none;border-radius:50%}
+.profile-photo .pencil{position:absolute;right:-3px;bottom:-3px;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;background:var(--grad);color:white;border:2px solid var(--surface)}
+.profile-identity{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.profile-name{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.profile-name .link{font-size:13px;padding:5px 0}
+.profile-menu{display:block;margin-top:18px;overflow:hidden}
+.profile-menu .set-row:hover{background:var(--surface-2)}
+.profile-menu [data-logout]{color:var(--primary)}
+.profile-menu .count{font-size:13px;color:var(--ink-2);background:var(--surface-2);border-radius:20px;padding:3px 10px}
+@media(max-width:760px){
+  .profile-summary{gap:14px;padding:18px}
+  .profile-identity{flex-basis:calc(100% - 96px);font-size:13px}
+  .profile-summary .stats{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .profile-summary .stat{min-width:0;padding:9px 2px}
+}
+
 .prof-head{border-radius:var(--r-xl);box-shadow:var(--shadow)}
 .stat{border-radius:18px}
 .my-row{border-radius:var(--r)}
@@ -1596,7 +1613,7 @@ function supportLinks({showPhone = true} = {}){
 }
 const logoPair = () => `<img class="logo-img lt" src="/brand/logo.png?v=truck2" alt="Autoreboot" width="174" height="44"><img class="logo-img dk" src="/brand/logo-dark.png?v=truck2" alt="Autoreboot" width="174" height="44">`;
 const brandLogo = (b, size=84) => { const m=BRAND_META[b]||{mono:b.slice(0,2),color:'#374151',label:b}; return `<div class="brand-logo" style="width:${size}px;height:${size}px;color:${m.color}">${esc(m.mono)}<span style="color:var(--ink-2)">${esc(m.label.split(' ')[0])}</span></div>`; };
-const avatar = (u, cls='') => u ? `<div class="avatar ${cls}" style="background:${u.color}">${esc(u.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>` : `<div class="avatar ghost ${cls}">${I('user')}</div>`;
+const avatar = (u, cls='') => u ? `<div class="avatar ${cls}" style="background:${u.color}">${u.photoVersion && u.id===API.meId()?`<img src="/api/auth/me/photo?v=${encodeURIComponent(u.photoVersion)}" alt="">`:esc(u.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>` : `<div class="avatar ghost ${cls}">${I('user')}</div>`;
 const metaLine = parts => `<div class="meta">${parts.filter(Boolean).map(esc).join('<i></i>')}</div>`;
 const heartBtn = (id, cls='heart') => `<button class="${cls} ${API.favs.has(id)?'on':''}" data-fav="${id}" aria-label="Save vehicle" aria-pressed="${API.favs.has(id)}">${I('heart','sm')}</button>`;
 const listMeta = l => metaLine([String(l.year), l.tyres ? l.tyres+' Tyres' : null, l.emission, l.category==='buses'?l.load:null]);
@@ -2221,11 +2238,13 @@ Views.sell = ({id}) => {
 };
 
 /* ---- profile ---- */
-Views.profile = ({tab='listings'}) => {
+Views.profile = ({tab}) => {
   const me = API.auth.me();
   const mine = API.listings.querySync({sellerId:me.id, status:'any'});
   const favs = API.favs.list(); const fin = API.finance.mine();
-  const tabs = [['listings','My listings',mine.length],['favorites','Saved',favs.length],['finance','Finance requests',fin.length],['settings','Settings',null]];
+  const menu = [['listings','My listings','tag',mine.length],['favorites','Saved','heart',favs.length],['finance','Finance requests','bank',fin.length],['settings','Settings','gear']];
+  const title = tab==='edit' ? 'Edit profile' : menu.find(([key])=>key===tab)?.[1];
+  if (!title) tab = '';
   let body = '';
   if (tab==='listings') body = mine.length ? mine.map(l=>`<div class="card my-row"><a class="thumb" href="#/v/${l.id}">${cover(l)}</a><div class="mid"><h4>${esc(l.title)}</h4><div class="price" style="font-size:16px">${inr(l.price)}</div>
       <div class="muted" style="font-size:12.5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="status ${l.status}">${l.status==='sold'?'Sold':l.status==='removed'?'Removed by admin':'Active'}</span>${I('eye','xs')} ${l.views||0} views · ${esc(l.id)} · ${ago(l.createdAt)}</div></div>
@@ -2234,30 +2253,38 @@ Views.profile = ({tab='listings'}) => {
   if (tab==='favorites') body = favs.length ? `<div class="lgrid">${favs.map(lcard).join('')}</div>` : emptyState('heart','No saved vehicles','Tap the heart on any vehicle to save it here.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`);
   if (tab==='finance') body = fin.length ? fin.map(r=>{ const l=API.listings.get(r.listingId); return `<div class="card my-row">${l?`<a class="thumb" href="#/v/${l.id}">${cover(l)}</a>`:''}<div class="mid"><h4>${esc(l?l.title:'Vehicle removed')}</h4><div class="muted" style="font-size:13px">${esc(r.name)} · ${esc(r.mobile)} · ${esc(r.city)}, ${esc(r.state)}</div><div class="muted" style="font-size:12.5px;margin-top:4px">Submitted ${ago(r.createdAt)}</div></div><div class="acts"><span class="status ${r.status}">${r.status==='new'?'Received':r.status==='contacted'?'Team in touch':'Completed'}</span></div></div>`; }).join('')
     : emptyState('bank','No finance requests','Open any vehicle and tap “Check finance options” to get loan offers.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`);
-  if (tab==='settings'){
-    const dark = document.documentElement.dataset.theme==='dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-    body = `<form class="card panel" data-pform novalidate><h3>Profile</h3><div class="grid2">
+  if (tab==='edit'){
+    body = `<form class="card panel" data-pform novalidate><div class="grid2">
       <div class="field"><label for="p_name">Full name</label><input class="input" id="p_name" name="name" value="${esc(me.name)}"><div class="err-msg" data-err="name" hidden></div></div>
       <div class="field"><label for="p_phone">Mobile number</label><input class="input" id="p_phone" name="phone" inputmode="numeric" maxlength="10" value="${esc(me.phone)}"><div class="err-msg" data-err="phone" hidden></div></div>
       <div class="field"><label for="p_bus">Business name</label><input class="input" id="p_bus" name="business" value="${esc(me.business||'')}" placeholder="Optional"></div>
       <div class="field"><label for="p_email">Email</label><input class="input" id="p_email" value="${esc(me.email)}" disabled></div>
       <div class="field"><label for="p_city">City</label><input class="input" id="p_city" name="city" value="${esc(me.city||'')}"></div>
       <div class="field"><label for="p_state">State</label><select class="input" id="p_state" name="state"><option value="">Select state</option>${STATES.map(s=>`<option ${me.state===s?'selected':''}>${s}</option>`).join('')}</select></div></div>
-      <button class="btn btn-primary">Save profile</button></form>
-    <div class="card" style="margin-top:14px;overflow:hidden">
+      <button class="btn btn-primary">Save profile</button></form>`;
+  }
+  if (tab==='settings'){
+    const dark = document.documentElement.dataset.theme==='dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+    body = `<div class="card" style="overflow:hidden">
+      <a class="set-row" href="#/profile/edit"><span class="s-ic">${I('edit')}</span><b class="grow">Edit profile</b>${I('right','sm')}</a>
       <button class="set-row" data-theme-toggle><span class="s-ic">${I(dark?'moon':'sun')}</span><span class="grow"><b>Dark mode</b><small>Easier on the eyes at night</small></span><span class="toggle ${dark?'on':''}"></span></button>
       <button class="set-row" data-pw><span class="s-ic">${I('lock')}</span><span class="grow"><b>Change password</b><small>Use at least 8 characters</small></span>${I('right','sm')}</button>
       <button class="set-row" data-export><span class="s-ic">${I('doc')}</span><span class="grow"><b>Download my data</b><small>Your listings, chats and requests as a JSON file</small></span>${I('right','sm')}</button>
-      <button class="set-row" data-logout><span class="s-ic">${I('logout')}</span><span class="grow"><b>Log out</b></span>${I('right','sm')}</button></div>
+    </div>
     ${supportLinks()}`;
   }
   const unreadMsgs = API.chats.unreadTotal();
-  return { nav:'profile', html: `${topbar({back:'#/', title:'Profile', right:favBellRight()})}
+  return { nav:'profile', html: `${topbar({back:tab?'#/profile':'#/', title:title||'Profile', right:favBellRight()})}
   <div class="wrap page">
-    <div class="card prof-head">${avatar(me)}<div><h2>${esc(me.name)} ${me.verified?`<span class="verified">${I('shieldCheck','sm')}</span>`:''}</h2><div class="muted">${esc(me.business?me.business+' · ':'')}${esc(me.email)}</div><div class="muted" style="font-size:13px">Member since ${monthYear(me.createdAt)}${me.city?` · ${esc(me.city)}`:''}</div></div>
+    ${tab ? body : `<div class="card prof-head profile-summary">
+      <button class="profile-photo" aria-label="Change profile photo" data-photo>${avatar(me)}<span class="pencil">${I('edit','xs')}</span></button>
+      <input type="file" accept="image/jpeg,image/png,image/webp" data-photo-file hidden>
+      <div class="profile-identity"><div class="profile-name"><h2>${esc(me.name)} ${me.verified?`<span class="verified">${I('shieldCheck','sm')}</span>`:''}</h2><a class="link" href="#/profile/edit">Edit profile</a></div><div class="muted">${esc(me.business?me.business+' · ':'')}${esc(me.email)}</div><div class="muted" style="font-size:13px">Member since ${monthYear(me.createdAt)}${me.city?` · ${esc(me.city)}`:''}</div></div>
       <div class="stats"><div class="stat"><b>${mine.filter(l=>l.status==='active').length}</b><small>Active</small></div><div class="stat"><b>${mine.reduce((s,l)=>s+(l.views||0),0)}</b><small>Total views</small></div><a href="#/messages" class="stat"><b>${API.chats.mine().length}</b><small>Chats${unreadMsgs?` · ${unreadMsgs} new`:''}</small></a></div></div>
-    <div class="ptabs">${tabs.map(([k,n,c])=>`<a class="chip ${tab===k?'on':''}" href="#/profile/${k}">${n}${c!==null?` (${c})`:''}</a>`).join('')}</div>
-    ${body}
+    <nav class="card profile-menu" aria-label="Profile options">
+      ${menu.map(([key,label,icon,count])=>`<a class="set-row" href="#/profile/${key}"><span class="s-ic">${I(icon)}</span><b class="grow">${label}</b>${count===undefined?'':`<span class="count">${count}</span>`}${I('right','sm')}</a>`).join('')}
+      <button class="set-row" data-logout><span class="s-ic">${I('logout')}</span><b>Log out</b></button>
+    </nav>`}
   </div>`,
   mount(root){
     $$('[data-toggle]',root).forEach(b=>b.onclick=async()=>{ const l=API.listings.get(b.dataset.toggle); try { const was=l.status; await API.listings.setStatus(l.id, was==='sold'?'active':'sold'); toast(was==='sold'?'Marked as available':'Marked as sold'); App.render(); } catch(e){ toast(e.message,'bad'); } });
@@ -2265,13 +2292,35 @@ Views.profile = ({tab='listings'}) => {
     const pf=$('[data-pform]',root); if(pf){
       pf.phone.addEventListener('input',()=>pf.phone.value=pf.phone.value.replace(/\D/g,''));
       pf.onsubmit=async e=>{ e.preventDefault(); $$('[data-err]',pf).forEach(x=>x.hidden=true);
-        try{ await API.auth.update(Object.fromEntries(new FormData(pf))); toast('Profile saved'); App.render(); } catch(er){ const el=$(`[data-err="${er.field}"]`,pf); if(el){el.textContent=er.message; el.hidden=false;} else toast(er.message,'bad'); } };
+        try{ await API.auth.update(Object.fromEntries(new FormData(pf))); toast('Profile saved'); go('#/profile'); } catch(er){ const el=$(`[data-err="${er.field}"]`,pf); if(el){el.textContent=er.message; el.hidden=false;} else toast(er.message,'bad'); } };
+    }
+    if(tab==='settings'){
       $('[data-theme-toggle]',root).onclick=()=>{ const cur = document.documentElement.dataset.theme==='dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches); const t=cur?'light':'dark'; document.documentElement.dataset.theme=t; try{localStorage.setItem('autoreboot_theme',t);}catch(er){} App.render(); };
       $('[data-pw]',root).onclick=()=>openSheet(`<h3>Change password</h3><form data-pwf novalidate><div class="field"><label for="pw_o">Current password</label><input class="input" id="pw_o" type="password" name="old" autocomplete="current-password"><div class="err-msg" data-err="old" hidden></div></div><div class="field"><label for="pw_n">New password</label><input class="input" id="pw_n" type="password" name="new" autocomplete="new-password"><div class="err-msg" data-err="new" hidden></div></div><button class="btn btn-primary btn-block">Update password</button></form>`,
         (el,close)=>{ const f=$('[data-pwf]',el); f.onsubmit=async e=>{ e.preventDefault(); $$('[data-err]',f).forEach(x=>x.hidden=true); try{ await API.auth.changePassword(f.old.value, f.new.value); close(); toast('Password updated'); } catch(er){ const m=$(`[data-err="${er.field}"]`,f); if(m){m.textContent=er.message;m.hidden=false;} } }; });
       $('[data-export]',root).onclick=()=>{ const me2=API.meId(); const data={profile:API.auth.me(), listings:API.listings.querySync({sellerId:me2,status:'any'}).map(l=>({...l,photos:l.photos.length+' photos'})), favorites:API.favs.ids(), chats:API.chats.mine().map(c=>({...c, messages:API.chats.messages(c.id).map(m=>({from:m.senderId===me2?'me':'them', text:m.text, at:new Date(m.createdAt).toISOString()}))})), financeRequests:API.finance.mine()};
         const json = JSON.stringify(data,null,2);
         openSheet(`<h3>Your data</h3><p class="muted" style="margin:0 0 10px">Copy this JSON to keep a backup.</p><textarea class="input" style="min-height:260px;font-size:12px" readonly>${esc(json)}</textarea><div class="sheet-foot"><button class="btn btn-primary btn-block" data-copy>Copy to clipboard</button></div>`,(el)=>{ $('[data-copy]',el).onclick=async()=>{ try{ await navigator.clipboard.writeText(json); toast('Copied'); }catch(e){ $('textarea',el).select(); toast('Press Ctrl+C to copy'); } }; }); };
+    }
+    if(!tab){
+      const button = $('[data-photo]',root), input = $('[data-photo-file]',root);
+      button.onclick = () => input.click();
+      input.onchange = async () => {
+        const file = input.files[0];
+        if (!file) return;
+        input.value = '';
+        button.disabled = true;
+        try {
+          const image = await compressImage(file, 400, .85);
+          if (API.meId() !== me.id) return;
+          const {photoVersion} = await http('PUT','/api/auth/me/photo',{image});
+          if (API.meId() !== me.id) return;
+          Store.me.photoVersion = photoVersion;
+          if (button.isConnected) App.render();
+          toast('Profile photo updated');
+        } catch (err) { toast(err.message,'bad'); }
+        finally { button.disabled = false; }
+      };
       $('[data-logout]',root).onclick=async()=>{ await API.auth.logout(); toast('Logged out'); go('#/'); };
     }
   }};

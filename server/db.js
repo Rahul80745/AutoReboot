@@ -177,6 +177,10 @@ if (!db.prepare('PRAGMA table_info(finance_requests)').all().some((c) => c.name 
   db.exec("ALTER TABLE finance_requests ADD COLUMN email TEXT NOT NULL DEFAULT ''");
   db.exec("ALTER TABLE finance_requests ADD COLUMN mail_status TEXT NOT NULL DEFAULT 'skipped'");
 }
+if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'photo_version')) {
+  db.exec('ALTER TABLE users ADD COLUMN photo_version TEXT');
+}
+db.exec('CREATE TABLE IF NOT EXISTS profile_photos (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, jpeg BLOB NOT NULL)');
 if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub) WHERE google_sub IS NOT NULL');
 if (!db.prepare('PRAGMA table_info(listings)').all().some((c) => c.name === 'extras')) {
@@ -216,7 +220,7 @@ export const uid = (p = '') => p + Date.now().toString(36) + Math.random().toStr
 
 /* ---------- row <-> API object mappers ---------- */
 export const userRow = (u) => u && ({
-  id: u.id, role: u.role, name: u.name, email: u.email, phone: u.phone || '', city: u.city, state: u.state,
+  id: u.id, role: u.role, photoVersion: u.photo_version, name: u.name, email: u.email, phone: u.phone || '', city: u.city, state: u.state,
   business: u.business, color: u.color, createdAt: u.created_at, verified: !!u.verified,
   rating: u.rating, reviews: u.reviews, isBot: !!u.is_bot, status: u.status,
 });

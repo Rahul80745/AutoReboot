@@ -277,7 +277,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
       const id = uid('u_'); const count = db.prepare('SELECT COUNT(*) c FROM users').get().c; const now = Date.now();
       db.prepare(`INSERT INTO users (id,role,name,email,phone,salt,pass_hash,color,verified,created_at,last_login,google_sub)
                   VALUES (?, 'user', ?, ?, NULL, '', '!', ?, 0, ?, ?, ?)`).run(id, str(g.name, 80) || 'Autoreboot user', g.email, AVATAR_COLORS[count % AVATAR_COLORS.length], now, now, g.sub);
-      notify(id, { title: 'Welcome to Autoreboot', body: 'Your account is ready. Add your mobile number in Profile → Settings so buyers and our finance team can reach you.', link: '#/profile/settings', icon: 'sparkle' });
+      notify(id, { title: 'Welcome to Autoreboot', body: 'Your account is ready. Add your mobile number in Profile → Edit profile so buyers and our finance team can reach you.', link: '#/profile/edit', icon: 'sparkle' });
       u = { id };
     }
     setSessionCookie(req, res, createSession(u.id));
@@ -291,6 +291,28 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   });
 
   api.get('/auth/me', (req, res) => res.json({ user: req.user ? userRow(req.user) : null }));
+
+  // Keep photo bytes out of the recurring bootstrap and public seller data.
+  api.get('/auth/me/photo', needUser, (req, res) => {
+    const photo = db.prepare('SELECT jpeg FROM profile_photos WHERE user_id = ?').get(req.user.id);
+    if (!photo) return res.sendStatus(404);
+    res.set('Cache-Control', 'private, no-store').type('image/jpeg').send(Buffer.from(photo.jpeg));
+  });
+
+  api.put('/auth/me/photo', needUser, wrap(async (req, res) => {
+    const image = req.body?.image;
+    if (typeof image !== 'string' || image.length > 350000 || !image.startsWith('data:image/jpeg;base64,') || !DATA_IMG_RE.test(image))
+      throw bad('Select a smaller JPEG photo.');
+    const jpeg = Buffer.from(image.split(',')[1], 'base64');
+    if (jpeg.length < 32 || jpeg.readUIntBE(0, 3) !== 0xffd8ff || jpeg.readUInt16BE(jpeg.length-2) !== 0xffd9)
+      throw bad('Invalid profile photo.');
+    const photoVersion = uid('pic_');
+    tx(() => {
+      db.prepare('INSERT OR REPLACE INTO profile_photos (user_id, jpeg) VALUES (?, ?)').run(req.user.id, jpeg);
+      db.prepare('UPDATE users SET photo_version = ? WHERE id = ?').run(photoVersion, req.user.id);
+    });
+    res.json({ photoVersion });
+  }));
 
   api.patch('/auth/me', needAuth, wrap(async (req, res) => {
     const u = req.user; const b = req.body; const set = {};
@@ -646,7 +668,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     const seller = db.prepare('SELECT id,is_bot FROM users WHERE id = ?').get(l.seller_id);
     if (seller && !seller.is_bot && req.body.status !== l.status && (req.body.status === 'removed' || l.status === 'removed')) {
       notify(l.seller_id, req.body.status === 'removed'
-        ? { title: 'Listing removed', body: `${l.title} (${l.id}) was removed by the Autoreboot team because it did not meet our listing guidelines.`, link: '#/profile', icon: 'info' }
+        ? { title: 'Listing removed', body: `${l.title} (${l.id}) was removed by the Autoreboot team because it did not meet our listing guidelines.`, link: '#/profile/listings', icon: 'info' }
         : { title: 'Listing restored', body: `${l.title} (${l.id}) is visible to buyers again.`, link: '#/v/' + l.id, icon: 'checkCircle' });
     }
     res.json({ ok: true });
