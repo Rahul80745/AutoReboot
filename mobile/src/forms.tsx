@@ -146,6 +146,7 @@ export function Login() {
           </T>
         </Pressable>
       </Box>
+      <Help />
       <Btn label="Continue browsing" soft onPress={() => go("home")} />
     </>
   );
@@ -293,21 +294,6 @@ export function Account({ screen }: { screen: string }) {
                     .toUpperCase()}
                 </T>
               )}
-              <View
-                style={{
-                  position: "absolute",
-                  bottom: 0,
-                  right: 0,
-                  backgroundColor: "#e3154a",
-                  borderRadius: 16,
-                  paddingHorizontal: 7,
-                  paddingVertical: 3,
-                }}
-              >
-                <T bold color="white">
-                  ✎
-                </T>
-              </View>
             </View>
           </Pressable>
           <View style={grow}>
@@ -315,7 +301,19 @@ export function Account({ screen }: { screen: string }) {
               <T bold size={18}>
                 {me.name}
               </T>
-              <Pressable onPress={() => go("edit")}>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={5}
+                style={{
+                  marginLeft: 6,
+                  borderRadius: 24,
+                  borderColor: c.accent,
+                  borderWidth: 1,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+                onPress={() => go("edit")}
+              >
                 <T color={c.accent} bold size={13}>
                   Edit profile
                 </T>

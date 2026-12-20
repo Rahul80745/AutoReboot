@@ -748,10 +748,9 @@ textarea.input{border-radius:18px}
 /* profile, owner */
 .avatar img{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;border-radius:50%}
 .profile-photo{position:relative;flex:none;border-radius:50%}
-.profile-photo .pencil{position:absolute;right:-3px;bottom:-3px;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;background:var(--grad);color:white;border:2px solid var(--surface)}
 .profile-identity{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
-.profile-name{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-.profile-name .link{font-size:13px;padding:5px 0}
+.profile-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.profile-name .link{font-size:13px;padding:6px 12px;border:1px solid currentColor;border-radius:999px;white-space:nowrap}
 .profile-menu{display:block;margin-top:18px;overflow:hidden}
 .profile-menu .set-row:hover{background:var(--surface-2)}
 .profile-menu [data-logout]{color:var(--primary)}
@@ -780,10 +779,10 @@ textarea.input{border-radius:18px}
 .lightbox>div>*{border-radius:20px}
 .menu-pop{border-radius:18px}
 .support-links{margin:18px auto 0;padding:16px 0 4px;border-top:1px solid var(--line);text-align:center;color:var(--ink);font-size:14px}
-.support-links div{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px;margin-top:4px}
-.support-links a{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 0;color:var(--ink-2);font-weight:600;overflow-wrap:anywhere;max-width:100%}
-.support-links a svg{color:var(--primary);flex:none}
-.support-links a:hover{text-decoration:underline}
+.support-links div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:12px}
+.support-links a{display:grid;place-items:center;width:48px;height:48px;color:var(--channel);background:color-mix(in srgb,var(--channel) 10%,transparent);border-radius:50%}
+.support-links a svg{width:24px;height:24px}
+.support-links a:hover,.support-links a:focus-visible{outline:1px solid currentColor;outline-offset:2px}
 
 /* ===================== phones: smaller type, tighter spacing ===================== */
 @media (max-width:600px){
@@ -1514,7 +1513,7 @@ const API = (() => {
       if (text.length > 1000) throw new ApiError('Messages can be up to 1000 characters');
       const c = chats.get(id); if (!c) throw new ApiError('Conversation not found');
       const r = await http('POST', `/api/chats/${encodeURIComponent(id)}/messages`, {text, images});
-      Store.messages.push(r.message); c.updatedAt = r.message.createdAt; c.lastRead = r.message.createdAt;
+      if (!Store.messages.some(m=>m.id===r.message.id)) Store.messages.push(r.message); c.updatedAt = r.message.createdAt; c.lastRead = r.message.createdAt;
       if (r.message.createdAt > Store.ms) Store.ms = r.message.createdAt;
       const other = API.auth.user(c.buyerId===meId() ? c.sellerId : c.buyerId);
       if (other.isBot) chats._awaitReply(id, r.message.createdAt);
@@ -1602,13 +1601,22 @@ function lightbox(refs, i=0){
 }
 const go = h => { if (location.hash === h) App.render(); else location.hash = h; };
 function needLogin(next){ toast('Log in to continue'); go('#/login?next=' + encodeURIComponent(next || location.hash)); }
-function supportLinks({showPhone = true} = {}){
-  if (!Store.support) return '';
-  const {phone, email} = Store.support;
-  return `<section class="support-links" aria-label="Autoreboot support">
-    <b>Contact Autoreboot</b>
-    <div>${showPhone ? `<a href="tel:${phone.replace(/[^+0-9]/g,'')}">${I('phone','sm')} ${esc(phone)}</a>` : ''}
-    <a href="mailto:${esc(email)}">${I('msg','sm')} ${esc(email)}</a></div>
+function supportLinks(){
+  const whatsapp = 'https://wa.me/919963082782?text=' + encodeURIComponent('Hi, I need some information about AutoReboot. Could you please help me?');
+  return `<section class="support-links" aria-label="AutoReboot support">
+    <b>Contact AutoReboot</b>
+    <div>
+      <a href="${whatsapp}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp" style="--channel:#18ac69">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 1a11 11 0 1 1-5.4 20.58L1 23l1.48-5.47A11 11 0 0 1 12 1Zm0 2a9 9 0 1 1-5.07 16.44l-3.1.78.84-3.02A9 9 0 0 1 12 3Z"/><path d="M7 7q1-1 2-.5l1.4 3q.2.4-1 1.7 1.4 2.6 3.9 3.4l1.3-1.5 3.2 1.5q.4 2.6-2.7 3-4-.3-7.6-5.1Q5.4 9 7 7Z"/></svg>
+      </a>
+      <a href="mailto:${esc(Store.support?.email || 'Autoreboot01@gmail.com')}" title="Email" aria-label="Email" style="--channel:#3586e8">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M3 6l9 7 9-7"/></svg>
+      </a>
+      <a href="https://www.instagram.com/autoreboot.in/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram" style="--channel:#e23c87">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.5"/><circle cx="18" cy="6" r=".6"/></svg>
+      </a>
+      <a href="${API.auth.isOwner()?'#/messages':'#/support'}" aria-label="Customer support" title="Customer support" style="--channel:var(--primary)">${I('headset')}</a>
+    </div>
   </section>`;
 }
 const logoPair = () => `<img class="logo-img lt" src="/brand/logo.png?v=truck2" alt="Autoreboot" width="174" height="44"><img class="logo-img dk" src="/brand/logo-dark.png?v=truck2" alt="Autoreboot" width="174" height="44">`;
@@ -1654,14 +1662,14 @@ function globalBar(active){
     <a href="#/" class="brand-mark" aria-label="Autoreboot home">${logoPair()}</a>
     <nav class="desk-nav">${link('#/','Home','home')}${link('#/buy','Buy','buy')}${link('#/search','Search','search')}${isOwner ? link('#/owner','Owner dashboard','owner') : link('#/sell','Sell','sell')+link('#/messages','Messages','messages')}</nav>
     <div style="flex:1"></div>
-    ${isOwner ? '' : `<a href="#/messages" class="icon-btn" aria-label="Messages">${I('msg')}<span data-badge="msgdot"></span></a>${favBellRight()}`}
+    ${isOwner ? `<a href="#/messages" class="icon-btn" aria-label="Customer support">${I('headset')}<span data-badge="msgdot"></span></a>` : `<a href="#/messages" class="icon-btn" aria-label="Messages">${I('msg')}<span data-badge="msgdot"></span></a>${favBellRight()}`}
     ${me ? `<a href="${isOwner?'#/owner':'#/profile'}" style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid var(--line)">${avatar(me).replace('class="avatar ','class="avatar " style="width:32px;height:32px;font-size:12px;background:'+me.color+'"')}${esc(me.name.split(' ')[0])}</a>` : `<a href="#/login" class="btn btn-primary btn-sm">Log in</a>`}
   </div></div>`;
 }
 function bottomNav(active){
   if (API.auth.isOwner()){
     const o = (h, ic, n, k) => `<a href="${h}" class="bn ${active===k?'on':''}">${I(ic)}${n}</a>`;
-    return `<nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in">${o('#/','home','Home','home')}${o('#/search','search','Search','search')}${o('#/owner','gauge','Dashboard','owner')}</div></nav>`;
+    return `<nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in">${o('#/','home','Home','home')}${o('#/search','search','Search','search')}<a class="bn" href="#/messages">${I('headset')}Support<span data-badge="msgdot"></span></a>${o('#/owner','gauge','Dashboard','owner')}</div></nav>`;
   }
   const b = (h, ic, n, k) => `<a href="${h}" class="bn ${active===k?'on':''}">${I(ic)}${n}${k==='messages'?'<span data-badge="msgdot"></span>':''}</a>`;
   return `<nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in">${b('#/','home','Home','home')}${b('#/search','search','Search','search')}
@@ -1945,22 +1953,36 @@ Views.seller = ({id}) => {
 
 /* ---- chat ---- */
 const EMOJIS = ['👍','🙏','😊','👌','🚚','✅','🤝','💰','📍','📞','😀','🔥','👀','⏰','📄','🛠️'];
+Views.support = () => ({
+  nav:'messages', html:'<div class="wrap page">Opening customer support…</div>',
+  async mount(){
+    try {
+      const {id} = await http('POST','/api/support/chat',{});
+      if (Sync.inflight) await Sync.inflight;
+      Store.ms = 0;
+      await Sync.pull();
+      if (!API.chats.get(id)) throw Error('Please try opening support again');
+      if (location.hash==='#/support') location.replace('#/chat/'+id);
+    } catch(e){ if(location.hash==='#/support'){ go('#/messages'); toast(e.message,'bad'); } }
+  }
+});
 Views.chat = ({id}) => {
   const me = API.meId(); const c = API.chats.get(id);
   if (!c || (c.buyerId!==me && c.sellerId!==me)) return Views.notFound('This conversation does not exist.');
   const l = API.listings.get(c.listingId) || {id:c.listingId, title:'Vehicle removed', price:0, year:'', tyres:0, emission:'', category:'trucks', subtype:'lorries', color:'#ccc', photos:[]};
   const otherId = c.buyerId===me ? c.sellerId : c.buyerId; const other = API.auth.user(otherId);
   const iAmSeller = c.sellerId===me;
-  return { nav:'messages', chat:true, html: `${topbar({back:'#/messages', title:'Message with ' + (iAmSeller?'Buyer':'Seller'), sub:`Chat privately with the ${iAmSeller?'buyer':'seller'}`, right:`<span style="display:flex;align-items:center;gap:6px;color:var(--primary);font-weight:700;font-size:14px">${I('shieldCheck','sm')} <span class="hide-sm">Safe Chat</span></span><div style="position:relative"><button class="icon-btn" data-more aria-label="More">${I('menu')}</button></div>`})}
+  return { nav:'messages', chat:true, html: `${topbar({back:'#/messages', title:c.support?'Customer support':'Message with ' + (iAmSeller?'Buyer':'Seller'), sub:c.support?(iAmSeller?'Customer conversation':'Private chat with the owner'):`Chat privately with the ${iAmSeller?'buyer':'seller'}`, right:`<span style="display:flex;align-items:center;gap:6px;color:var(--primary);font-weight:700;font-size:14px">${I('shieldCheck','sm')} <span class="hide-sm">Safe Chat</span></span><div style="position:relative"><button class="icon-btn" data-more aria-label="More">${I('menu')}</button></div>`})}
   <div class="wrap chat-page">
     <div class="chat-head">
-      <div class="card vcard"><a class="thumb" href="#/v/${l.id}">${cover(l)}</a><div style="min-width:0"><h3>${esc(l.title)}</h3>${metaLine([String(l.year), l.tyres?l.tyres+' Tyres':null, l.emission, typeLabel(l)])}<div class="price">${inr(l.price)}</div><a href="#/v/${l.id}" class="link">View Vehicle Details ${I('right','xs')}</a></div>
+      ${c.support?`<div class="safety">${I('headset')} <b>${iAmSeller?esc(other.name):'AutoReboot support'}</b></div>`:`      <div class="card vcard"><a class="thumb" href="#/v/${l.id}">${cover(l)}</a><div style="min-width:0"><h3>${esc(l.title)}</h3>${metaLine([String(l.year), l.tyres?l.tyres+' Tyres':null, l.emission, typeLabel(l)])}<div class="price">${inr(l.price)}</div><a href="#/v/${l.id}" class="link">View Vehicle Details ${I('right','xs')}</a></div>
         <div class="seller-mini"><span class="pill">${iAmSeller?'Buyer':'Seller'}</span>${avatar(other)}<b style="display:flex;align-items:center;gap:4px">${esc(other.name)} ${other.verified?`<span class="verified">${I('shieldCheck','xs')}</span>`:''}</b><span class="muted">Member since ${monthYear(other.createdAt)}</span></div></div>
       <div class="safety"><span class="s-ic">${I('shieldCheck')}</span><div><b>Your safety is our priority</b>Contact details are hidden for privacy. Share only if you are comfortable.</div></div>
+`}
     </div>
     <div class="chat-body" data-body aria-live="polite"></div>
     <div style="position:relative">
-      <div class="quick" data-quick>${['Is it still available?','Can you share the condition and service history?','What is the final price?','Are all papers clear?','I will visit tomorrow.'].map(t=>`<button data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <div class="quick" data-quick>${(c.support?(iAmSeller?['How can I help you?']:['I need help with a listing','I have a finance question']):['Is it still available?','Can you share the condition and service history?','What is the final price?','Are all papers clear?','I will visit tomorrow.']).map(t=>`<button data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <div class="pending-imgs" data-pending></div>
       <form class="composer" data-form>
         <label class="attach" title="Attach photos" style="cursor:pointer">${I('clip')}<input type="file" accept="image/*" multiple hidden data-file></label>
@@ -1974,7 +1996,7 @@ Views.chat = ({id}) => {
     const draw = () => {
       const msgs = API.chats.messages(id); let lastDay = ''; let h = '';
       const oRead = (API.chats.get(id)||{}).otherRead || 0;
-      if (!msgs.length) h = `<div class="empty" style="padding:30px"><p>Say hello and ask about the vehicle. Your number stays hidden.</p></div>`;
+      if (!msgs.length) h = `<div class="empty" style="padding:30px"><p>${c.support?'How can we help? Send a message here.':'Say hello and ask about the vehicle. Your number stays hidden.'}</p></div>`;
       msgs.forEach(m => {
         const d = dayLabel(m.createdAt); if (d!==lastDay){ h+=`<div class="day">${d}</div>`; lastDay=d; }
         const mine = m.senderId===me; const u = mine ? null : other;
@@ -2005,6 +2027,7 @@ Views.chat = ({id}) => {
     $('[data-more]',root).onclick = ev => { ev.stopPropagation(); const host=ev.currentTarget.parentElement; const ex=$('.menu-pop',host); if(ex){ex.remove();return;}
       const m=document.createElement('div'); m.className='menu-pop';
       m.innerHTML=`<button data-a="view">${I('eye','sm')} View vehicle</button>${iAmSeller?'':`<button data-a="fin">${I('bank','sm')} Check finance</button>`}<button data-a="clear">${I('trash','sm')} Delete conversation</button>`;
+      if(c.support) $$('button[data-a="view"],button[data-a="fin"]',m).forEach(b=>b.remove());
       host.appendChild(m);
       m.onclick = async e => { const a=e.target.closest('[data-a]')?.dataset.a; m.remove(); if(a==='view') go('#/v/'+l.id); if(a==='fin') go('#/finance/'+l.id);
         if(a==='clear' && await confirmSheet({title:'Delete this conversation?', body:'This conversation will be removed from your inbox. The other person keeps their copy.', ok:'Delete'})){ try { await API.chats.remove(id); toast('Conversation deleted'); go('#/messages'); } catch(er){ toast(er.message,'bad'); } } };
@@ -2015,12 +2038,12 @@ Views.chat = ({id}) => {
 
 Views.messages = () => {
   const list = API.chats.mine(); const me = API.meId();
-  return { nav:'messages', html: `${topbar({back:'#/', title:'Messages', sub:'Your conversations with buyers and sellers'})}
+  return { nav:'messages', html: `${topbar({back:API.auth.isOwner()?'#/owner':'#/', title:API.auth.isOwner()?'Customer support':'Messages', sub:API.auth.isOwner()?'Private customer conversations':'Your conversations with buyers, sellers and support'})}
   <div class="wrap page">${list.length ? `<div class="card" style="overflow:hidden">${list.map(c=>{
     const l = API.listings.get(c.listingId); const other = API.auth.user(c.buyerId===me?c.sellerId:c.buyerId); const last = API.chats.last(c.id); const un = API.chats.unreadIn(c);
-    return `<a class="conv ${un?'unread':''}" href="#/chat/${c.id}"><div class="thumb">${l?cover(l):''}</div><div class="mid"><h4><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l?l.title:'Vehicle removed')}</span><small>${last?ago(last.createdAt):''}</small></h4>
-      <div class="who">${esc(other.name)} · ${c.sellerId===me?'Buyer':'Seller'}</div><div style="display:flex;gap:8px;align-items:center"><div class="last" style="flex:1">${last?(last.senderId===me?'You: ':'')+esc(last.text||'📷 Photos'):'No messages yet'}</div>${un?`<span class="ubadge">${un}</span>`:''}</div></div></a>`;}).join('')}</div>`
-    : emptyState('msg','No conversations yet','Open any vehicle and tap “Message with seller” to start a private chat.', `<a class="btn btn-primary" href="#/buy">Browse vehicles</a>`)}</div>`};
+    return `<a class="conv ${un?'unread':''}" href="#/chat/${c.id}"><div class="thumb">${c.support?I('headset','lg'):l?cover(l):''}</div><div class="mid"><h4><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.support?'AutoReboot support':l?l.title:'Vehicle removed')}</span><small>${last?ago(last.createdAt):''}</small></h4>
+      <div class="who">${esc(other.name)} · ${c.support?(c.sellerId===me?'Customer':'Owner'):c.sellerId===me?'Buyer':'Seller'}</div><div style="display:flex;gap:8px;align-items:center"><div class="last" style="flex:1">${last?(last.senderId===me?'You: ':'')+esc(last.text||'📷 Photos'):'No messages yet'}</div>${un?`<span class="ubadge">${un}</span>`:''}</div></div></a>`;}).join('')}</div>`
+    : API.auth.isOwner()?emptyState('headset','No support messages yet','Customer questions will appear here.'):emptyState('msg','No conversations yet','Open any vehicle and tap “Message with seller” to start a private chat.', `<a class="btn btn-primary" href="#/buy">Browse vehicles</a>`)}</div>`};
 };
 
 /* ---- finance ---- */
@@ -2251,7 +2274,7 @@ Views.profile = ({tab}) => {
       <div class="acts">${l.status==='removed'?'':`<a href="#/sell/${l.id}" class="btn btn-ghost btn-sm">${I('edit','xs')} Edit</a><button class="btn btn-ghost btn-sm" data-toggle="${l.id}">${l.status==='sold'?'Mark available':'Mark sold'}</button>`}<button class="btn btn-ghost btn-sm" data-del="${l.id}" aria-label="Delete">${I('trash','xs')}</button></div></div>`).join('')
     : emptyState('tag','You have not listed any vehicles','List your truck, tractor or bus in a few minutes and chat with buyers privately.', `<a href="#/sell" class="btn btn-primary">${I('plus','sm')} Sell your vehicle</a>`);
   if (tab==='favorites') body = favs.length ? `<div class="lgrid">${favs.map(lcard).join('')}</div>` : emptyState('heart','No saved vehicles','Tap the heart on any vehicle to save it here.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`);
-  if (tab==='finance') body = fin.length ? fin.map(r=>{ const l=API.listings.get(r.listingId); return `<div class="card my-row">${l?`<a class="thumb" href="#/v/${l.id}">${cover(l)}</a>`:''}<div class="mid"><h4>${esc(l?l.title:'Vehicle removed')}</h4><div class="muted" style="font-size:13px">${esc(r.name)} · ${esc(r.mobile)} · ${esc(r.city)}, ${esc(r.state)}</div><div class="muted" style="font-size:12.5px;margin-top:4px">Submitted ${ago(r.createdAt)}</div></div><div class="acts"><span class="status ${r.status}">${r.status==='new'?'Received':r.status==='contacted'?'Team in touch':'Completed'}</span></div></div>`; }).join('')
+  if (tab==='finance') body = fin.length ? fin.map(r=>{ const l=API.listings.get(r.listingId); return `<div class="card my-row">${l?`<a class="thumb" href="#/v/${l.id}">${cover(l)}</a>`:''}<div class="mid"><h4>${esc(c.support?'AutoReboot support':l?l.title:'Vehicle removed')}</h4><div class="muted" style="font-size:13px">${esc(r.name)} · ${esc(r.mobile)} · ${esc(r.city)}, ${esc(r.state)}</div><div class="muted" style="font-size:12.5px;margin-top:4px">Submitted ${ago(r.createdAt)}</div></div><div class="acts"><span class="status ${r.status}">${r.status==='new'?'Received':r.status==='contacted'?'Team in touch':'Completed'}</span></div></div>`; }).join('')
     : emptyState('bank','No finance requests','Open any vehicle and tap “Check finance options” to get loan offers.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`);
   if (tab==='edit'){
     body = `<form class="card panel" data-pform novalidate><div class="grid2">
@@ -2276,7 +2299,7 @@ Views.profile = ({tab}) => {
   return { nav:'profile', html: `${topbar({back:tab?'#/profile':'#/', title:title||'Profile', right:favBellRight()})}
   <div class="wrap page">
     ${tab ? body : `<div class="card prof-head profile-summary">
-      <button class="profile-photo" aria-label="Change profile photo" data-photo>${avatar(me)}<span class="pencil">${I('edit','xs')}</span></button>
+      <button class="profile-photo" aria-label="Change profile photo" data-photo>${avatar(me)}</button>
       <input type="file" accept="image/jpeg,image/png,image/webp" data-photo-file hidden>
       <div class="profile-identity"><div class="profile-name"><h2>${esc(me.name)} ${me.verified?`<span class="verified">${I('shieldCheck','sm')}</span>`:''}</h2><a class="link" href="#/profile/edit">Edit profile</a></div><div class="muted">${esc(me.business?me.business+' · ':'')}${esc(me.email)}</div><div class="muted" style="font-size:13px">Member since ${monthYear(me.createdAt)}${me.city?` · ${esc(me.city)}`:''}</div></div>
       <div class="stats"><div class="stat"><b>${mine.filter(l=>l.status==='active').length}</b><small>Active</small></div><div class="stat"><b>${mine.reduce((s,l)=>s+(l.views||0),0)}</b><small>Total views</small></div><a href="#/messages" class="stat"><b>${API.chats.mine().length}</b><small>Chats${unreadMsgs?` · ${unreadMsgs} new`:''}</small></a></div></div>
@@ -2366,7 +2389,7 @@ Views.auth = (_, q, mode='login', role='user') => {
         : Store.demo ? `<div class="or">or</div>
       <button class="btn btn-outline btn-block" data-demo>${I('user','sm')} Try the demo account</button>
       <p class="muted" style="font-size:13px;text-align:center;margin-top:10px">Demo: demo@autoreboot.in · demo1234</p>` : ''}
-      ${supportLinks({showPhone: mode !== 'login'})}
+      ${supportLinks()}
     </div></div>`,
   mount(root){
     $$('[data-mode]',root).forEach(b=>b.onclick=()=>go(`#/${b.dataset.mode}${next!=='#/'?'?next='+encodeURIComponent(next):''}`));
@@ -2394,7 +2417,7 @@ Views.owner = ({tab='overview'}) => {
   const TABS = [['overview','Overview'],['users','Users'],['listings','Listings'],['finance','Finance requests'],['layout','Listing page'],['banners','Banners'],['form','Sell form']];
   const me = API.auth.me();
   return { nav:'owner', html: `${topbar({title:'Owner dashboard', sub:`Signed in as ${me.email}`, right:`<button class="btn btn-ghost btn-sm" data-ologout>${I('logout','xs')} Log out</button>`})}
-    <div class="wrap page"><div class="ptabs">${TABS.map(([k,n])=>`<a class="chip ${tab===k?'on':''}" href="#/owner/${k}">${n}${k==='finance'&&Store.ownerCounts.financeNew?` <span class="count-pill">${Store.ownerCounts.financeNew}</span>`:''}</a>`).join('')}</div>
+    <div class="wrap page"><div class="ptabs"><a class="chip" href="#/messages">Support <span data-support-count></span></a>${TABS.map(([k,n])=>`<a class="chip ${tab===k?'on':''}" href="#/owner/${k}">${n}${k==='finance'&&Store.ownerCounts.financeNew?` <span class="count-pill">${Store.ownerCounts.financeNew}</span>`:''}</a>`).join('')}</div>
     <div data-obody><p class="muted" style="text-align:center;padding:40px 0">Loading…</p></div></div>`,
   mount(root){
     $('[data-ologout]',root).onclick = async () => { await API.auth.logout(); toast('Logged out'); go('#/owner/login'); };
@@ -2615,7 +2638,7 @@ Views.notFound = (msg='The page you are looking for does not exist.') => ({ nav:
 /* ------------------------------- APP -------------------------------- */
 const ROUTES = [
   ['', 'home'], ['buy','buy'], ['c/:cat','category'], ['c/trucks/:sub', 'brandsTruck'], ['list/:cat/:sub','listing'],
-  ['v/:id','details'], ['seller/:id','seller'], ['chat/:id','chat', true], ['messages','messages', true],
+  ['v/:id','details'], ['seller/:id','seller'], ['support','support',true], ['chat/:id','chat', true], ['messages','messages', true],
   ['finance/:id','finance'], ['finance-done/:id','financeDone', true], ['sell','sell', true], ['sell/:id','sell', true],
   ['profile','profile', true], ['profile/:tab','profile', true], ['favorites','favorites', true], ['notifications','notifications', true],
   ['search','search'], ['login','login'], ['signup','signup'], ['owner/login','ownerLogin'],
@@ -2639,7 +2662,7 @@ const App = {
     const raw = location.hash.replace(/^#\/?/, ''); const [path, qs=''] = raw.split('?'); const q = new URLSearchParams(qs);
     const r = this.match(path);
     if (r.auth === 'owner' && !API.auth.isOwner()){ location.replace('#/owner/login'); return; }
-    if (r.auth === true && API.auth.isOwner()){ location.replace('#/owner'); return; }
+    if (r.auth === true && API.auth.isOwner() && !['messages','chat'].includes(r.name)){ location.replace('#/owner'); return; }
     if (r.auth === true && !API.meId()){ location.replace('#/login?next=' + encodeURIComponent(location.hash || '#/')); return; }
     if ((r.name==='login'||r.name==='signup'||r.name==='ownerLogin') && API.meId()){ location.replace(API.auth.isOwner() ? '#/owner' : (q.get('next')||'#/')); return; }
     let v;
@@ -2666,6 +2689,7 @@ const App = {
   refreshBadges(){
     const n = API.notify.unread(), m = API.chats.unreadTotal();
     $$('[data-badge="bell"]').forEach(el=>{ el.className = n ? 'badge' : ''; el.textContent = n ? (n>9?'9+':n) : ''; });
+    $$('[data-support-count]').forEach(el=>{ el.className=m?'count-pill':''; el.textContent=m||''; });
     $$('[data-badge="msgdot"]').forEach(el=>{ el.className = m ? 'dot' : ''; });
   },
   onChatEvent(id){ if (location.hash.startsWith('#/chat/'+id) && this.chatDraw) this.chatDraw(); this.refreshBadges(); },

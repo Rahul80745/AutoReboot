@@ -44,6 +44,7 @@ const titles: Record<string, string> = {
   loan: "Finance enquiry",
   messages: "Messages",
   chat: "Chat",
+  support: "Customer support",
   notifications: "Notifications",
   profile: "Profile",
   edit: "Edit profile",
@@ -89,9 +90,13 @@ function Chat({ id }: { id: string }) {
           style={grow}
           onPress={() => l && go("vehicle", { id: l.id })}
         >
-          <T bold>{other?.name || "Member"}</T>
+          <T bold>
+            {chat.support ? "AutoReboot support" : other?.name || "Member"}
+          </T>
           <T dim lines={1}>
-            {l?.title || "Listing removed"}
+            {chat.support
+              ? "Private conversation with the owner"
+              : l?.title || "Listing removed"}
           </T>
         </Pressable>
         <Icon
@@ -124,6 +129,9 @@ function Chat({ id }: { id: string }) {
           scroll.current?.scrollToEnd({ animated: false })
         }
       >
+        {chat.support && !messages.length && (
+          <T dim>How can we help? Send a message to the AutoReboot owner.</T>
+        )}
         {messages.map((m) => {
           const mine = m.senderId === d.user?.id;
           return (
@@ -204,9 +212,43 @@ function Chat({ id }: { id: string }) {
     </View>
   );
 }
+function Support() {
+  const { refresh } = useApp();
+  const [error, setError] = useState("");
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api("support/chat", {})
+      .then(async ({ id }) => {
+        await refresh();
+        if (active) go("chat", { id }, true);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refresh, attempt]);
+  return error ? (
+    <Box>
+      <T>{error}</T>
+      <Btn
+        label="Try again"
+        onPress={() => {
+          setError("");
+          retry(attempt + 1);
+        }}
+      />
+    </Box>
+  ) : (
+    <ActivityIndicator />
+  );
+}
 function Body({ screen: s, p }: { screen: string; p: RecordData }) {
   const { d, run, refresh, c } = useApp(),
     l = d.listings.find((x) => x.id === p.id);
+  if (s === "support") return <Support />;
   if (s === "home") return <Home />;
   if (s === "browse") return <Browse p={p} />;
   if (s === "search") return <Search p={p} />;
@@ -222,6 +264,11 @@ function Body({ screen: s, p }: { screen: string; p: RecordData }) {
   if (s === "messages")
     return (
       <Box>
+        <Menu
+          title="Customer support"
+          icon="headphones"
+          onPress={() => go("support")}
+        />
         {!d.chats.length && (
           <T dim>Open a vehicle and tap Chat with seller to get started.</T>
         )}
@@ -239,7 +286,10 @@ function Body({ screen: s, p }: { screen: string; p: RecordData }) {
           return (
             <Menu
               key={chat.id}
-              title={(unread ? "●  " : "") + (other?.name || "Member")}
+              title={
+                (unread ? "●  " : "") +
+                (chat.support ? "AutoReboot support" : other?.name || "Member")
+              }
               icon="message-circle"
               sub={[
                 d.listings.find((l) => l.id === chat.listingId)?.title,

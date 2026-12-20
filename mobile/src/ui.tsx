@@ -12,7 +12,7 @@ import {
   Platform,
   Alert,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { FontAwesome, Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as Picker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
@@ -416,19 +416,53 @@ export function Listing({ l }: { l: Vehicle }) {
   );
 }
 export function Help() {
+  const { run, c } = useApp();
+  const links = [
+    [
+      "whatsapp",
+      "WhatsApp",
+      "#128C58",
+      "https://wa.me/919963082782?text=" +
+        encodeURIComponent(
+          "Hi, I need some information about AutoReboot. Could you please help me?",
+        ),
+    ],
+    ["envelope-o", "Email", "#2177ce", "mailto:Autoreboot01@gmail.com"],
+    [
+      "instagram",
+      "Instagram",
+      "#cf397d",
+      "https://www.instagram.com/autoreboot.in/",
+    ],
+    ["comments-o", "Customer support", c.accent, ""],
+  ] as const;
   return (
     <Box>
-      <T bold>Contact AutoReboot</T>
-      <Menu
-        icon="phone"
-        title="+91 99630 82782"
-        onPress={() => Linking.openURL("tel:+919963082782")}
-      />
-      <Menu
-        icon="mail"
-        title="Autoreboot01@gmail.com"
-        onPress={() => Linking.openURL("mailto:Autoreboot01@gmail.com")}
-      />
+      <T bold style={{ textAlign: "center" }}>
+        Contact AutoReboot
+      </T>
+      <View style={{ ...row, justifyContent: "center", flexWrap: "wrap" }}>
+        {links.map(([icon, label, color, url]) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: color + "18",
+            }}
+            onPress={() =>
+              url ? run(() => Linking.openURL(url)) : go("support")
+            }
+          >
+            <FontAwesome name={icon} size={24} color={color} />
+          </Pressable>
+        ))}
+      </View>
     </Box>
   );
 }

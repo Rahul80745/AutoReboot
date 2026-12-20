@@ -408,14 +408,17 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     const out = { now: Date.now(), demo, support, appleBundleId: process.env.APPLE_BUNDLE_ID || '', googleClientId: process.env.GOOGLE_CLIENT_ID || '', user: me ? userRow(me) : null, listings: changed, listingIds: ids, formFields: allFormFields(), banners: publicBanners(), layoutHidden: getSetting('detail_layout_hidden', []) };
     if (me && me.role === 'owner') out.ownerCounts = { financeNew: db.prepare("SELECT COUNT(*) c FROM finance_requests WHERE status = 'new'").get().c };
     const userIds = new Set(db.prepare(`SELECT DISTINCT l.seller_id id FROM listings l JOIN users u ON u.id = l.seller_id WHERE ${visible}`).all(meId).map((r) => r.id));
-    if (me && me.role === 'user') {
-      const chats = db.prepare(`SELECT * FROM chats WHERE (buyer_id = ? AND buyer_hidden = 0) OR (seller_id = ? AND seller_hidden = 0) ORDER BY updated_at DESC`).all(meId, meId);
+    if (me) {
+      const chats = db.prepare(`SELECT * FROM chats WHERE ((buyer_id = ? AND buyer_hidden = 0) OR (seller_id = ? AND seller_hidden = 0))
+        AND (? != 'owner' OR listing_id IS NULL) ORDER BY updated_at DESC`).all(meId, meId, me.role);
       out.chats = chats.map((c) => ({ ...chatRow(c), lastRead: c.buyer_id === meId ? c.buyer_read : c.seller_read, otherRead: c.buyer_id === meId ? c.seller_read : c.buyer_read }));
       const chatIds = chats.map((c) => c.id);
       out.messages = chatIds.length
         ? db.prepare(`SELECT * FROM messages WHERE chat_id IN (${chatIds.map(() => '?').join(',')}) AND created_at >= ? ORDER BY created_at`).all(...chatIds, msince).map(messageRow)
         : [];
       chats.forEach((c) => { userIds.add(c.buyer_id); userIds.add(c.seller_id); });
+    }
+    if (me && me.role === 'user') {
       out.favorites = db.prepare('SELECT listing_id FROM favorites WHERE user_id = ?').all(meId).map((r) => r.listing_id);
       out.notifications = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 200').all(meId).map(notificationRow);
       out.finance = db.prepare('SELECT * FROM finance_requests WHERE user_id = ? ORDER BY created_at DESC').all(meId).map(financeRow);
@@ -512,9 +515,21 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   /* -------------------------------- chats -------------------------------- */
   const myChat = (req) => {
     const c = db.prepare('SELECT * FROM chats WHERE id = ?').get(req.params.id);
-    if (!c || (c.buyer_id !== req.user.id && c.seller_id !== req.user.id)) throw new HttpError(404, 'Conversation not found');
+    if (!c || (req.user.role === 'owner' && c.listing_id !== null) || (c.buyer_id !== req.user.id && c.seller_id !== req.user.id)) throw new HttpError(404, 'Conversation not found');
     return c;
   };
+
+  // The server chooses the recipient. Never accept an owner ID from a client.
+  api.post('/support/chat', needUser, (req, res) => {
+    const owner = db.prepare("SELECT id FROM users WHERE role='owner' AND status='active' ORDER BY created_at, id LIMIT 1").get();
+    if (!owner) throw new HttpError(503, 'Support is unavailable. Please use WhatsApp or email.');
+    const now = Date.now();
+    const thread = db.prepare(`INSERT INTO chats(id,listing_id,buyer_id,seller_id,created_at,updated_at,seller_hidden)
+      VALUES (?, NULL, ?, ?, ?, ?, 1)
+      ON CONFLICT(buyer_id,seller_id) WHERE listing_id IS NULL DO UPDATE SET buyer_hidden=0
+      RETURNING id`).get(uid('c_'), req.user.id, owner.id, now, now);
+    res.json(thread);
+  });
 
   api.post('/chats', needUser, (req, res) => {
     const l = db.prepare("SELECT * FROM listings WHERE id = ? AND status != 'removed'").get(str(req.body.listingId, 30));
@@ -530,7 +545,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   });
 
   const messageLimiter = rateLimit({ windowMs: 60_000, max: 60, key: (req) => `msg|${req.user?.id || req.ip}`, message: 'You are sending messages too fast. Wait a moment.' });
-  api.post('/chats/:id/messages', needUser, messageLimiter, wrap(async (req, res) => {
+  api.post('/chats/:id/messages', needAuth, messageLimiter, wrap(async (req, res) => {
     const c = myChat(req);
     const text = String(req.body.text ?? '').trim();
     const images = cleanImages(req.body.images, 4);
@@ -545,14 +560,14 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
       const mine = c.buyer_id === req.user.id ? 'buyer_read' : 'seller_read';
       db.prepare(`UPDATE chats SET updated_at = ?, ${mine} = ?, buyer_hidden = 0, seller_hidden = 0 WHERE id = ?`).run(m.created_at, m.created_at, c.id);
       if (otherUser.is_bot) db.prepare(`UPDATE chats SET ${c.buyer_id === req.user.id ? 'seller_read' : 'buyer_read'} = ? WHERE id = ?`).run(m.created_at, c.id);
-      else notify(other, { title: `New message from ${req.user.name}`, body: text || 'Sent photos', link: '#/chat/' + c.id, icon: 'msg' });
+      else notify(other, { title: !c.listing_id && req.user.role === 'owner' ? 'AutoReboot support replied' : `New message from ${req.user.name}`, body: text || 'Sent photos', link: '#/chat/' + c.id, icon: 'msg' });
     });
     publish(req.user.id, 'sync'); // keep the sender's other tabs / devices in step
     if (otherUser.is_bot) scheduleBotReply(c, { text, images });
     res.status(201).json({ message: messageRow(db.prepare('SELECT * FROM messages WHERE id = ?').get(m.id)) });
   }));
 
-  api.post('/chats/:id/read', needUser, (req, res) => {
+  api.post('/chats/:id/read', needAuth, (req, res) => {
     const c = myChat(req);
     db.prepare(`UPDATE chats SET ${c.buyer_id === req.user.id ? 'buyer_read' : 'seller_read'} = ? WHERE id = ?`).run(Date.now(), c.id);
     publish(c.buyer_id === req.user.id ? c.seller_id : c.buyer_id, 'sync'); // the other side sees "seen" ticks
@@ -560,7 +575,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   });
 
   // "typing…" indicator: ephemeral, never stored
-  api.post('/chats/:id/typing', needUser, rateLimit({ windowMs: 10_000, max: 8, key: (req) => `typ|${req.user?.id || req.ip}` }), (req, res) => {
+  api.post('/chats/:id/typing', needAuth, rateLimit({ windowMs: 10_000, max: 8, key: (req) => `typ|${req.user?.id || req.ip}` }), (req, res) => {
     const c = myChat(req);
     publish(c.buyer_id === req.user.id ? c.seller_id : c.buyer_id, 'typing', { chatId: c.id });
     res.json({ ok: true });
@@ -574,7 +589,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     subscribe(req.user.id, res);
   });
 
-  api.delete('/chats/:id', needUser, (req, res) => {
+  api.delete('/chats/:id', needAuth, (req, res) => {
     const c = myChat(req);
     db.prepare(`UPDATE chats SET ${c.buyer_id === req.user.id ? 'buyer_hidden' : 'seller_hidden'} = 1 WHERE id = ?`).run(c.id);
     res.json({ ok: true });

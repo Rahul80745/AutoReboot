@@ -16,6 +16,19 @@ if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
 export const db = new DatabaseSync(file);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
+const chatSchema = `CREATE TABLE IF NOT EXISTS chats (
+  id          TEXT PRIMARY KEY,
+  listing_id  TEXT REFERENCES listings(id) ON DELETE CASCADE,
+  buyer_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  seller_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  buyer_read  INTEGER NOT NULL DEFAULT 0,
+  seller_read INTEGER NOT NULL DEFAULT 0,
+  buyer_hidden  INTEGER NOT NULL DEFAULT 0,
+  seller_hidden INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (listing_id, buyer_id)
+);`;
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id          TEXT PRIMARY KEY,
@@ -89,20 +102,8 @@ CREATE TABLE IF NOT EXISTS favorites (
   PRIMARY KEY (user_id, listing_id)
 );
 
-CREATE TABLE IF NOT EXISTS chats (
-  id          TEXT PRIMARY KEY,
-  listing_id  TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
-  buyer_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  seller_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at  INTEGER NOT NULL,
-  updated_at  INTEGER NOT NULL,
-  buyer_read  INTEGER NOT NULL DEFAULT 0,
-  seller_read INTEGER NOT NULL DEFAULT 0,
-  buyer_hidden  INTEGER NOT NULL DEFAULT 0,
-  seller_hidden INTEGER NOT NULL DEFAULT 0,
-  UNIQUE (listing_id, buyer_id)
-);
 
+${chatSchema}
 CREATE TABLE IF NOT EXISTS messages (
   id          TEXT PRIMARY KEY,
   chat_id     TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
@@ -171,6 +172,24 @@ CREATE TABLE IF NOT EXISTS banners (
 `);
 
 db.exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+
+// Support threads have no listing. Rebuild only the old NOT NULL schema,
+// preserving chat IDs and all referencing messages in a single transaction.
+if (db.prepare('PRAGMA table_info(chats)').all().some(c => c.name === 'listing_id' && c.notnull)) {
+  db.exec('PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE');
+  try {
+    db.exec(chatSchema.replace('IF NOT EXISTS chats', 'chats_new'));
+    const columns = 'id,listing_id,buyer_id,seller_id,created_at,updated_at,buyer_read,seller_read,buyer_hidden,seller_hidden';
+    db.exec(`INSERT INTO chats_new (${columns}) SELECT ${columns} FROM chats;
+             DROP TABLE chats; ALTER TABLE chats_new RENAME TO chats;`);
+    if (db.prepare('PRAGMA foreign_key_check').get()) throw Error('Chat migration failed integrity check');
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  } finally { db.exec('PRAGMA foreign_keys = ON'); }
+}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS support_thread ON chats(buyer_id, seller_id) WHERE listing_id IS NULL');
 
 // migrations for databases created by earlier versions
 if (!db.prepare('PRAGMA table_info(finance_requests)').all().some((c) => c.name === 'email')) {
@@ -246,7 +265,7 @@ export const listingRow = (l) => l && ({
 });
 
 export const chatRow = (c) => c && ({
-  id: c.id, listingId: c.listing_id, buyerId: c.buyer_id, sellerId: c.seller_id,
+  id: c.id, listingId: c.listing_id, support: c.listing_id === null, buyerId: c.buyer_id, sellerId: c.seller_id,
   createdAt: c.created_at, updatedAt: c.updated_at,
 });
 

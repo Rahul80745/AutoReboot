@@ -1,3 +1,4 @@
+import Intro from "./Intro";
 import React, {
   createContext,
   useContext,
@@ -6,14 +7,7 @@ import React, {
   useRef,
   useCallback,
 } from "react";
-import {
-  AppState,
-  useColorScheme,
-  Platform,
-  Animated,
-  AccessibilityInfo,
-  Alert,
-} from "react-native";
+import { AppState, useColorScheme, Platform, Alert } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as Secure from "expo-secure-store";
 import {
@@ -81,7 +75,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
     dark = theme ?? system === "dark";
   const [ready, init] = useState(false),
     [splash, show] = useState(true),
-    opacity = useRef(new Animated.Value(1)).current;
+    closeIntro = useCallback(() => show(false), []);
   const lock = useRef(false),
     queue = useRef(Promise.resolve());
   const refresh = useCallback(() => {
@@ -108,21 +102,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
       .finally(() => {
         init(true);
       });
-    let stopped = false;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (stopped) return;
-      if (reduce) return show(false);
-      Animated.timing(opacity, {
-        toValue: 0,
-        delay: 1550,
-        duration: 850,
-        useNativeDriver: true,
-      }).start(() => show(false));
-    });
-    return () => {
-      sub.remove();
-      stopped = true;
-    };
+    return () => sub.remove();
   }, []);
   useEffect(() => {
     if (!ready || !active) return;
@@ -198,37 +178,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
     >
       <StatusBar style={splash || dark ? "light" : "dark"} />
       {ready && children}
-      {splash && (
-        <Animated.View
-          pointerEvents="auto"
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 100,
-            backgroundColor: "#091a3a",
-            alignItems: "center",
-            justifyContent: "center",
-            opacity,
-          }}
-        >
-          <Animated.Image
-            source={require("../assets/logo-dark-full.png")}
-            resizeMode="contain"
-            style={{
-              width: "82%",
-              height: 130,
-              transform: [
-                {
-                  scale: opacity.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [1.08, 1],
-                  }),
-                },
-              ],
-            }}
-          />
-        </Animated.View>
-      )}
+      {splash && <Intro close={closeIntro} />}
     </Context.Provider>
   );
 }

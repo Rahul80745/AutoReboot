@@ -591,3 +591,27 @@ test('mobile and web share records but use independent, revocable sessions', asy
   assert.equal((await (await call('auth/me')).json()).user,null);
   assert.equal((await web('GET','/api/auth/me')).data.user.email,person.email);
 });
+
+test('support is private, received by owner only after sending, and supports replies', async () => {
+  const customer = client(), owner = client(), stranger = client();
+  const open = '/api/support/chat';
+  assert.equal((await customer('POST',open,{})).status,401);
+  await customer('POST','/api/auth/register',{...newUser,email:'help@example.com',phone:'9123456701'});
+  await stranger('POST','/api/auth/register',{...newUser,email:'otherhelp@example.com',phone:'9123456702'});
+  await owner('POST','/api/auth/login',{id:'boss@example.com',password:'ownerpass1',as:'owner'});
+  const {data:{id}} = await customer('POST',open,{});
+  assert.ok(id);
+  assert.equal((await owner('POST',open,{})).status,403);
+  const snapshot = async c => (await c('GET','/api/bootstrap')).data;
+  assert.ok(!(await snapshot(owner)).chats.some(c=>c.id===id));
+  const send = (c,text) => c('POST', '/api/chats/'+id+'/messages',{text});
+  assert.equal((await send(customer,'Please help')).status,201);
+  const inbox = await snapshot(owner);
+  assert.ok(inbox.chats.find(c=>c.id===id).support);
+  assert.ok(inbox.messages.some(m=>m.chatId===id && m.text==='Please help'));
+  assert.equal((await send(stranger,'intrusion')).status,404);
+  assert.ok(!(await snapshot(stranger)).messages.some(m=>m.chatId===id));
+  assert.equal((await send(owner,'How can I help?')).status,201);
+  assert.ok((await snapshot(customer)).messages.some(m=>m.chatId===id && m.text==='How can I help?'));
+  assert.equal((await customer('POST',open,{})).data.id,id);
+});
