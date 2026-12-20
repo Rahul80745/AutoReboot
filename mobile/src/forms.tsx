@@ -204,9 +204,62 @@ export function Account({ screen }: { screen: string }) {
         <Help />
       </>
     );
+  const photo = (
+    <Pressable
+      accessibilityRole="button"
+      style={row}
+      accessibilityLabel="Change profile photo"
+      onPress={() =>
+        run(async () => {
+          const image = await pick(false, 400);
+          if (image) {
+            await api("auth/me/photo", { image }, "PUT");
+            await refresh();
+          }
+        })
+      }
+    >
+      <View
+        style={{
+          width: 76,
+          height: 76,
+          borderRadius: 38,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: me.color,
+        }}
+      >
+        {me.photoVersion ? (
+          <Image
+            style={{ width: 76, height: 76, borderRadius: 38 }}
+            cachePolicy="none"
+            source={{
+              uri: origin + "/api/auth/me/photo?v=" + me.photoVersion,
+              headers: headers(),
+            }}
+          />
+        ) : (
+          <T size={24} bold color="white">
+            {me.name
+              .split(" ")
+              .map((s: string) => s[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase()}
+          </T>
+        )}
+      </View>
+      {screen === "edit" && (
+        <T color={c.accent} bold size={14}>
+          Change photo
+        </T>
+      )}
+    </Pressable>
+  );
   if (screen === "edit" || screen === "password")
     return (
       <Box>
+        {screen === "edit" && photo}
         {Object.entries(
           screen === "edit"
             ? {
@@ -253,49 +306,7 @@ export function Account({ screen }: { screen: string }) {
     <>
       <Box>
         <View style={row}>
-          <Pressable
-            accessibilityLabel="Change profile photo"
-            onPress={() =>
-              run(async () => {
-                const image = await pick(false, 400);
-                if (image) {
-                  await api("auth/me/photo", { image }, "PUT");
-                  await refresh();
-                }
-              })
-            }
-          >
-            <View
-              style={{
-                width: 76,
-                height: 76,
-                borderRadius: 38,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: me.color,
-              }}
-            >
-              {me.photoVersion ? (
-                <Image
-                  style={{ width: 76, height: 76, borderRadius: 38 }}
-                  cachePolicy="none"
-                  source={{
-                    uri: origin + "/api/auth/me/photo?v=" + me.photoVersion,
-                    headers: headers(),
-                  }}
-                />
-              ) : (
-                <T size={24} bold color="white">
-                  {me.name
-                    .split(" ")
-                    .map((s: string) => s[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
-                </T>
-              )}
-            </View>
-          </Pressable>
+          {photo}
           <View style={grow}>
             <View style={{ ...row, flexWrap: "wrap" }}>
               <T bold size={18}>
@@ -303,18 +314,18 @@ export function Account({ screen }: { screen: string }) {
               </T>
               <Pressable
                 accessibilityRole="button"
-                hitSlop={5}
+                hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}
                 style={{
                   marginLeft: 6,
                   borderRadius: 24,
                   borderColor: c.accent,
                   borderWidth: 1,
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
+                  paddingHorizontal: 9,
+                  paddingVertical: 4,
                 }}
                 onPress={() => go("edit")}
               >
-                <T color={c.accent} bold size={13}>
+                <T color={c.accent} bold size={12}>
                   Edit profile
                 </T>
               </Pressable>
@@ -358,6 +369,7 @@ export function Account({ screen }: { screen: string }) {
           ["listings", "My listings", "tag"],
           ["favorites", "Saved", "heart"],
           ["finance", "Finance requests", "credit-card"],
+          ["support", "Customer support", "headphones"],
           ["settings", "Settings", "settings"],
         ].map(([key, title, icon]) => (
           <Menu key={key} title={title} icon={icon} onPress={() => go(key)} />

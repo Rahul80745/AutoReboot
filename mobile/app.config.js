@@ -3,7 +3,7 @@ const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
 module.exports = {
   name: "AutoReboot",
   slug: "autoreboot",
-  version: "1.0.1",
+  version: "1.0.2",
   scheme: "autoreboot",
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -15,7 +15,7 @@ module.exports = {
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
-    versionCode: 2,
+    versionCode: 3,
     package: "in.autoreboot.marketplace",
     ...(process.env.GOOGLE_SERVICES_JSON
       ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }

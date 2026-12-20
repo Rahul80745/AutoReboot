@@ -750,7 +750,9 @@ textarea.input{border-radius:18px}
 .profile-photo{position:relative;flex:none;border-radius:50%}
 .profile-identity{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
 .profile-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
-.profile-name .link{font-size:13px;padding:6px 12px;border:1px solid currentColor;border-radius:999px;white-space:nowrap}
+.photo-editor{display:flex;align-items:center;gap:16px;color:var(--primary);font-size:14px;font-weight:700;margin-bottom:20px}
+.photo-editor .avatar{width:72px;height:72px;font-size:24px}
+.profile-name .link{font-size:12px;padding:4px 9px;border:1px solid currentColor;border-radius:999px;white-space:nowrap}
 .profile-menu{display:block;margin-top:18px;overflow:hidden}
 .profile-menu .set-row:hover{background:var(--surface-2)}
 .profile-menu [data-logout]{color:var(--primary)}
@@ -1615,7 +1617,6 @@ function supportLinks(){
       <a href="https://www.instagram.com/autoreboot.in/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram" style="--channel:#e23c87">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.5"/><circle cx="18" cy="6" r=".6"/></svg>
       </a>
-      <a href="${API.auth.isOwner()?'#/messages':'#/support'}" aria-label="Customer support" title="Customer support" style="--channel:var(--primary)">${I('headset')}</a>
     </div>
   </section>`;
 }
@@ -2265,8 +2266,8 @@ Views.profile = ({tab}) => {
   const me = API.auth.me();
   const mine = API.listings.querySync({sellerId:me.id, status:'any'});
   const favs = API.favs.list(); const fin = API.finance.mine();
-  const menu = [['listings','My listings','tag',mine.length],['favorites','Saved','heart',favs.length],['finance','Finance requests','bank',fin.length],['settings','Settings','gear']];
-  const title = tab==='edit' ? 'Edit profile' : menu.find(([key])=>key===tab)?.[1];
+  const menu = [['listings','My listings','tag',mine.length],['favorites','Saved','heart',favs.length],['finance','Finance requests','bank',fin.length],['support','Customer support','headset'],['settings','Settings','gear']];
+  const title = tab==='edit' ? 'Edit profile' : menu.find(([key])=>key===tab && key!=='support')?.[1];
   if (!title) tab = '';
   let body = '';
   if (tab==='listings') body = mine.length ? mine.map(l=>`<div class="card my-row"><a class="thumb" href="#/v/${l.id}">${cover(l)}</a><div class="mid"><h4>${esc(l.title)}</h4><div class="price" style="font-size:16px">${inr(l.price)}</div>
@@ -2277,7 +2278,10 @@ Views.profile = ({tab}) => {
   if (tab==='finance') body = fin.length ? fin.map(r=>{ const l=API.listings.get(r.listingId); return `<div class="card my-row">${l?`<a class="thumb" href="#/v/${l.id}">${cover(l)}</a>`:''}<div class="mid"><h4>${esc(c.support?'AutoReboot support':l?l.title:'Vehicle removed')}</h4><div class="muted" style="font-size:13px">${esc(r.name)} · ${esc(r.mobile)} · ${esc(r.city)}, ${esc(r.state)}</div><div class="muted" style="font-size:12.5px;margin-top:4px">Submitted ${ago(r.createdAt)}</div></div><div class="acts"><span class="status ${r.status}">${r.status==='new'?'Received':r.status==='contacted'?'Team in touch':'Completed'}</span></div></div>`; }).join('')
     : emptyState('bank','No finance requests','Open any vehicle and tap “Check finance options” to get loan offers.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`);
   if (tab==='edit'){
-    body = `<form class="card panel" data-pform novalidate><div class="grid2">
+    body = `<form class="card panel" data-pform novalidate>
+      <button type="button" class="photo-editor" data-photo aria-label="Change profile photo">${avatar(me)}<span>Change photo</span></button>
+      <input type="file" accept="image/jpeg,image/png,image/webp" data-photo-file hidden>
+      <div class="grid2">
       <div class="field"><label for="p_name">Full name</label><input class="input" id="p_name" name="name" value="${esc(me.name)}"><div class="err-msg" data-err="name" hidden></div></div>
       <div class="field"><label for="p_phone">Mobile number</label><input class="input" id="p_phone" name="phone" inputmode="numeric" maxlength="10" value="${esc(me.phone)}"><div class="err-msg" data-err="phone" hidden></div></div>
       <div class="field"><label for="p_bus">Business name</label><input class="input" id="p_bus" name="business" value="${esc(me.business||'')}" placeholder="Optional"></div>
@@ -2304,7 +2308,7 @@ Views.profile = ({tab}) => {
       <div class="profile-identity"><div class="profile-name"><h2>${esc(me.name)} ${me.verified?`<span class="verified">${I('shieldCheck','sm')}</span>`:''}</h2><a class="link" href="#/profile/edit">Edit profile</a></div><div class="muted">${esc(me.business?me.business+' · ':'')}${esc(me.email)}</div><div class="muted" style="font-size:13px">Member since ${monthYear(me.createdAt)}${me.city?` · ${esc(me.city)}`:''}</div></div>
       <div class="stats"><div class="stat"><b>${mine.filter(l=>l.status==='active').length}</b><small>Active</small></div><div class="stat"><b>${mine.reduce((s,l)=>s+(l.views||0),0)}</b><small>Total views</small></div><a href="#/messages" class="stat"><b>${API.chats.mine().length}</b><small>Chats${unreadMsgs?` · ${unreadMsgs} new`:''}</small></a></div></div>
     <nav class="card profile-menu" aria-label="Profile options">
-      ${menu.map(([key,label,icon,count])=>`<a class="set-row" href="#/profile/${key}"><span class="s-ic">${I(icon)}</span><b class="grow">${label}</b>${count===undefined?'':`<span class="count">${count}</span>`}${I('right','sm')}</a>`).join('')}
+      ${menu.map(([key,label,icon,count])=>`<a class="set-row" href="${key==='support'?'#/support':`#/profile/${key}`}"><span class="s-ic">${I(icon)}</span><b class="grow">${label}</b>${count===undefined?'':`<span class="count">${count}</span>`}${I('right','sm')}</a>`).join('')}
       <button class="set-row" data-logout><span class="s-ic">${I('logout')}</span><b>Log out</b></button>
     </nav>`}
   </div>`,
@@ -2324,7 +2328,7 @@ Views.profile = ({tab}) => {
         const json = JSON.stringify(data,null,2);
         openSheet(`<h3>Your data</h3><p class="muted" style="margin:0 0 10px">Copy this JSON to keep a backup.</p><textarea class="input" style="min-height:260px;font-size:12px" readonly>${esc(json)}</textarea><div class="sheet-foot"><button class="btn btn-primary btn-block" data-copy>Copy to clipboard</button></div>`,(el)=>{ $('[data-copy]',el).onclick=async()=>{ try{ await navigator.clipboard.writeText(json); toast('Copied'); }catch(e){ $('textarea',el).select(); toast('Press Ctrl+C to copy'); } }; }); };
     }
-    if(!tab){
+    if(!tab || tab==='edit'){
       const button = $('[data-photo]',root), input = $('[data-photo-file]',root);
       button.onclick = () => input.click();
       input.onchange = async () => {
@@ -2338,12 +2342,15 @@ Views.profile = ({tab}) => {
           const {photoVersion} = await http('PUT','/api/auth/me/photo',{image});
           if (API.meId() !== me.id) return;
           Store.me.photoVersion = photoVersion;
-          if (button.isConnected) App.render();
+          if (button.isConnected) {
+            if (pf) $('.avatar',button).outerHTML = avatar(Store.me);
+            else App.render();
+          }
           toast('Profile photo updated');
         } catch (err) { toast(err.message,'bad'); }
         finally { button.disabled = false; }
       };
-      $('[data-logout]',root).onclick=async()=>{ await API.auth.logout(); toast('Logged out'); go('#/'); };
+      if(!tab) $('[data-logout]',root).onclick=async()=>{ await API.auth.logout(); toast('Logged out'); go('#/'); };
     }
   }};
 };

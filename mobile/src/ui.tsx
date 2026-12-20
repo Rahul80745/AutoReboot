@@ -416,7 +416,7 @@ export function Listing({ l }: { l: Vehicle }) {
   );
 }
 export function Help() {
-  const { run, c } = useApp();
+  const { run } = useApp();
   const links = [
     [
       "whatsapp",
@@ -434,7 +434,6 @@ export function Help() {
       "#cf397d",
       "https://www.instagram.com/autoreboot.in/",
     ],
-    ["comments-o", "Customer support", c.accent, ""],
   ] as const;
   return (
     <Box>
@@ -455,9 +454,7 @@ export function Help() {
               justifyContent: "center",
               backgroundColor: color + "18",
             }}
-            onPress={() =>
-              url ? run(() => Linking.openURL(url)) : go("support")
-            }
+            onPress={() => run(() => Linking.openURL(url))}
           >
             <FontAwesome name={icon} size={24} color={color} />
           </Pressable>
