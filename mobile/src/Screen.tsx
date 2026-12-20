@@ -32,7 +32,7 @@ import { Home, Search, Browse, VehicleView, follow } from "./market";
 import { Login, Sell, Account, Loan } from "./forms";
 const tabs = [
   ["home", "Home", "home"],
-  ["search", "Search", "search"],
+  ["favorites", "Saved", "heart"],
   ["sell", "Sell", "plus"],
   ["messages", "Messages", "message-square"],
   ["profile", "Profile", "user"],
@@ -510,6 +510,7 @@ export default function Screen() {
                 <Pressable
                   key={key}
                   accessibilityRole="tab"
+                  accessibilityState={{ selected: key === target }}
                   accessibilityLabel={title}
                   style={{ ...grow, alignItems: "center", gap: 3 }}
                   onPress={() => go(key)}

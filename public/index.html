@@ -1674,7 +1674,7 @@ function bottomNav(active){
     return `<nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in">${o('#/','home','Home','home')}${o('#/search','search','Search','search')}<a class="bn" href="#/messages">${I('headset')}Support<span data-badge="msgdot"></span></a>${o('#/owner','gauge','Dashboard','owner')}</div></nav>`;
   }
   const b = (h, ic, n, k) => `<a href="${h}" class="bn ${active===k?'on':''}">${I(ic)}${n}${k==='messages'?'<span data-badge="msgdot"></span>':''}</a>`;
-  return `<nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in">${b('#/','home','Home','home')}${b('#/search','search','Search','search')}
+  return `<nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in">${b('#/','home','Home','home')}${b('#/favorites','heart','Saved','favorites')}
     <a href="#/sell" class="bn-sell"><span class="plus">${I('plus','lg')}</span>Sell</a>${b('#/messages','msg','Messages','messages')}${b('#/profile','user','Profile','profile')}</div></nav>`;
 }
 
@@ -2301,7 +2301,7 @@ Views.profile = ({tab}) => {
     ${supportLinks()}`;
   }
   const unreadMsgs = API.chats.unreadTotal();
-  return { nav:'profile', html: `${topbar({back:tab?'#/profile':'#/', title:title||'Profile', right:favBellRight()})}
+  return { nav:tab==='favorites'?'favorites':'profile', html: `${topbar({back:tab?'#/profile':'#/', title:title||'Profile', right:favBellRight()})}
   <div class="wrap page">
     ${tab ? body : `<div class="card prof-head profile-summary">
       <button class="profile-photo" aria-label="Change profile photo" data-photo>${avatar(me)}</button>
@@ -2355,7 +2355,7 @@ Views.profile = ({tab}) => {
     }
   }};
 };
-Views.favorites = () => { const favs = API.favs.list(); return { nav:'profile', html: `${topbar({back:'#/', title:'Saved vehicles', sub:`${favs.length} saved`})}<div class="wrap page">${favs.length?`<div class="lgrid">${favs.map(lcard).join('')}</div>`:emptyState('heart','No saved vehicles','Tap the heart on any vehicle to save it here.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`)}</div>`}; };
+Views.favorites = () => { const favs = API.favs.list(); return { nav:'favorites', html: `${topbar({back:'#/', title:'Saved vehicles', sub:`${favs.length} saved`})}<div class="wrap page">${favs.length?`<div class="lgrid">${favs.map(lcard).join('')}</div>`:emptyState('heart','No saved vehicles','Tap the heart on any vehicle to save it here.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`)}</div>`}; };
 Views.notifications = () => {
   const list = API.notify.list();
   return { nav:'home', html: `${topbar({back:'#/', title:'Notifications', right: list.some(n=>!n.read)?`<button class="link" data-readall>Mark all read</button>`:''})}
