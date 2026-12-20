@@ -752,7 +752,8 @@ textarea.input{border-radius:18px}
 .profile-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
 .photo-editor{display:flex;align-items:center;gap:16px;color:var(--primary);font-size:14px;font-weight:700;margin-bottom:20px}
 .photo-editor .avatar{width:72px;height:72px;font-size:24px}
-.profile-name .link{font-size:12px;padding:4px 9px;border:1px solid currentColor;border-radius:999px;white-space:nowrap}
+.profile-name .link{position:relative;font-size:11px;line-height:15px;padding:2px 6px;border:1px solid currentColor;border-radius:999px;white-space:nowrap}
+.profile-name .link::after{content:"";position:absolute;inset:-10px -5px}
 .profile-menu{display:block;margin-top:18px;overflow:hidden}
 .profile-menu .set-row:hover{background:var(--surface-2)}
 .profile-menu [data-logout]{color:var(--primary)}

@@ -314,18 +314,18 @@ export function Account({ screen }: { screen: string }) {
               </T>
               <Pressable
                 accessibilityRole="button"
-                hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}
+                hitSlop={{ top: 12, bottom: 12, left: 5, right: 5 }}
                 style={{
                   marginLeft: 6,
                   borderRadius: 24,
                   borderColor: c.accent,
                   borderWidth: 1,
-                  paddingHorizontal: 9,
-                  paddingVertical: 4,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
                 }}
                 onPress={() => go("edit")}
               >
-                <T color={c.accent} bold size={12}>
+                <T color={c.accent} bold size={11}>
                   Edit profile
                 </T>
               </Pressable>
