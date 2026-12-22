@@ -1,3 +1,4 @@
+import { observeAlerts, notifyNew } from "./alerts";
 import Intro from "./Intro";
 import React, {
   createContext,
@@ -81,6 +82,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(() => {
     const next = queue.current.then(async () => {
       const data = await sync(current.current);
+      notifyNew(current.current, data);
       current.current = data;
       set(data);
       fail(false);
@@ -131,6 +133,9 @@ export function Provider({ children }: { children: React.ReactNode }) {
       events?.close();
     };
   }, [ready, active, d.user?.id]);
+  useEffect(() => {
+    if (ready && !splash) return observeAlerts(d.user?.id || "", () => go("notifications"));
+  }, [ready, splash, d.user?.id]);
   async function run(task: () => Promise<unknown>) {
     if (lock.current) return;
     lock.current = true;

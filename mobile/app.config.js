@@ -3,7 +3,7 @@ const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
 module.exports = {
   name: "AutoReboot",
   slug: "autoreboot",
-  version: "1.0.4",
+  version: "1.0.5",
   scheme: "autoreboot",
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -15,7 +15,7 @@ module.exports = {
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
-    versionCode: 5,
+    versionCode: 6,
     package: "in.autoreboot.marketplace",
     ...(process.env.GOOGLE_SERVICES_JSON
       ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
@@ -27,7 +27,7 @@ module.exports = {
     "expo-font",
     "expo-secure-store",
     "expo-apple-authentication",
-    "expo-notifications",
+    ["expo-notifications", { defaultChannel: "updates" }],
     [
       "expo-splash-screen",
       {
@@ -48,5 +48,5 @@ module.exports = {
       ? [["@react-native-google-signin/google-signin", { iosUrlScheme }]]
       : []),
   ],
-  extra: { ...(projectId ? { eas: { projectId } } : {}) },
+  extra: { firebaseProject: process.env.GOOGLE_SERVICES_JSON ? require("fs").existsSync(process.env.GOOGLE_SERVICES_JSON) ? JSON.parse(require("fs").readFileSync(process.env.GOOGLE_SERVICES_JSON, "utf8")).project_info.project_id : "" : "", ...(projectId ? { eas: { projectId } } : {}) },
 };

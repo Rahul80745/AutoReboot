@@ -1,3 +1,5 @@
+import { firebaseProject } from './android-push.js';
+import { pushEndpoint } from './browser-push.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import express from 'express';
 import crypto from 'node:crypto';
@@ -5,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  db, tx, uid, notify, ensureFormFields, allFormFields, publicBanners, allBanners, getSetting, setSetting, userRow, publicUserRow, listingRow, chatRow, messageRow, notificationRow, financeRow,
+  db, webPush, tx, uid, notify, ensureFormFields, allFormFields, publicBanners, allBanners, getSetting, setSetting, userRow, publicUserRow, listingRow, chatRow, messageRow, notificationRow, financeRow,
 } from './db.js';
 import {
   COOKIE, hashPassword, verifyPassword, newSalt, createSession, destroySession, destroyUserSessions,
@@ -322,6 +324,22 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     startSession(req, res, u.id);
     res.json({ user: userRow(u) });
   }));
+
+  api.get('/browser-push', needAuth, (req, res) => {
+    const row = db.prepare('SELECT endpoint FROM browser_push WHERE session_hash=?').get(crypto_sha(req.token));
+    res.set('Cache-Control','no-store').json({ publicKey:webPush.publicKey, enabled:!!row });
+  });
+  api.put('/browser-push', needAuth, (req, res) => {
+    const session = crypto_sha(req.token);
+    if (req.body?.endpoint === null) {
+      db.prepare('DELETE FROM browser_push WHERE session_hash=?').run(session);
+    } else {
+      const endpoint = pushEndpoint(req.body?.endpoint);
+      if (!endpoint) return res.status(400).json({error:'Unsupported browser push service'});
+      db.prepare('INSERT OR REPLACE INTO browser_push(endpoint, session_hash) VALUES (?, ?)').run(endpoint,session);
+    }
+    res.json({ok:true});
+  });
 
   api.put('/devices', needUser, (req, res) => {
     const token = req.body?.token;

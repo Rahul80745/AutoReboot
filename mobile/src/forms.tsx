@@ -16,7 +16,8 @@ import {
 } from "expo-apple-authentication";
 import { useApp, go } from "./store";
 import { api, RecordData, Vehicle, origin, headers } from "./api";
-import { apple, google, installed, enablePush } from "./identity";
+import { apple, google, installed } from "./identity";
+import { enablePush, disablePush } from "./alerts";
 import {
   T,
   Box,
@@ -185,8 +186,7 @@ export function Account({ screen }: { screen: string }) {
             icon="bell"
             onPress={() =>
               run(async () => {
-                await enablePush();
-                Alert.alert("Notifications enabled");
+                await enablePush(me.id);
               })
             }
           />
@@ -195,7 +195,7 @@ export function Account({ screen }: { screen: string }) {
             icon="bell-off"
             onPress={() =>
               run(async () => {
-                await api("devices", { token: null }, "PUT");
+                await disablePush(me.id);
                 Alert.alert("Notifications disabled");
               })
             }

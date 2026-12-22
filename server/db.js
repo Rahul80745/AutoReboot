@@ -1,3 +1,5 @@
+import { sendAndroid } from './android-push.js';
+import { browserPush } from './browser-push.js';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -282,18 +284,24 @@ export const financeRow = (r) => r && ({
   city: r.city, state: r.state, pincode: r.pincode, email: r.email || '', mailStatus: r.mail_status || 'skipped', status: r.status, createdAt: r.created_at,
 });
 
+export const webPush = browserPush(db);
+
 export function notify(userId, n) {
   db.prepare('INSERT INTO notifications (id,user_id,title,body,link,icon,read,created_at) VALUES (?,?,?,?,?,?,0,?)')
     .run(uid('n_'), userId, n.title, n.body || '', n.link || '#/', n.icon || 'bell', Date.now());
   publish(userId, 'sync'); // wake any open tab so the new notification / message shows instantly
+  webPush.notify(userId);
   // Only send generic reminders to opted-in, unexpired sessions. No chat or finance details.
-  const devices = db.prepare('SELECT token FROM push_devices JOIN sessions ON token_hash=session_hash WHERE user_id=? AND expires_at>? LIMIT 20').all(userId,Date.now());
+  const targets = db.prepare('SELECT token FROM push_devices JOIN sessions ON token_hash=session_hash WHERE user_id=? AND expires_at>? LIMIT 20').all(userId,Date.now());
+  const devices = targets.filter(({token})=>!token.startsWith('fcm:'));
+  for (const {token} of targets) if (token.startsWith('fcm:'))
+    sendAndroid(db,token.slice(4)).catch(()=>console.warn('Android notification delivery failed'));
   if (devices.length) {
     const headers = {'Content-Type':'application/json'};
     if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = 'Bearer ' + process.env.EXPO_ACCESS_TOKEN;
     fetch('https://exp.host/--/api/v2/push/send', {
       method:'POST', headers, signal:AbortSignal.timeout(5000),
-      body:JSON.stringify(devices.map(({token})=>({to:token,title:'AutoReboot',body:'You have a new notification',sound:'default'})))
+      body:JSON.stringify(devices.map(({token})=>({to:token,title:'AutoReboot',body:'You have a new notification',sound:'default',priority:'high',channelId:'updates',data:{screen:'notifications'}})))
     }).then(res => res.json()).then(({data}) => {
       data?.forEach((ticket,i) => {
         if (ticket.details?.error === 'DeviceNotRegistered') db.prepare('DELETE FROM push_devices WHERE token=?').run(devices[i].token);

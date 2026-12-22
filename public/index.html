@@ -1604,6 +1604,88 @@ function lightbox(refs, i=0){
 }
 const go = h => { if (location.hash === h) App.render(); else location.hash = h; };
 function needLogin(next){ toast('Log in to continue'); go('#/login?next=' + encodeURIComponent(next || location.hash)); }
+// Ask from a user gesture so the browser can present its permission sheet.
+const BrowserAlerts = (() => {
+  const available = window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+  let checked = '', active = false, busy = false;
+  const pref = id => 'autoreboot.alerts.' + id;
+  function remember(id,value){ try { localStorage.setItem(pref(id),value); } catch {} }
+  function choice(id){ try { return localStorage.getItem(pref(id)); } catch { return null; } }
+  function draw(){
+    document.querySelectorAll('[data-alert-label]').forEach(el => el.textContent = active ? 'Disable browser notifications' : 'Enable browser notifications');
+  }
+  function button(){
+    return '<button type="button" class="set-row" data-alert-settings><span class="s-ic">'+I('bell')+'</span><b data-alert-label>Enable browser notifications</b></button>';
+  }
+  async function change(enable,automatic=false){
+    const id = API.meId();
+    if (!id || busy) return;
+    if (!available) return toast('Use a push-enabled browser. On iPhone, add this site to the Home Screen first.','bad');
+    busy = true;
+    try {
+      if (enable) {
+        const permission = Notification.permission === 'default' && !automatic
+          ? await Notification.requestPermission() : Notification.permission;
+        if (permission !== 'granted') {
+          remember(id,'later');
+          if (!automatic) toast('Allow notifications in your browser settings to receive alerts.');
+          return;
+        }
+        const config = await http('GET','/api/browser-push');
+        const reg = await navigator.serviceWorker.register('/notification-worker.js');
+        await navigator.serviceWorker.ready;
+        if (id !== API.meId()) return;
+        let sub = await reg.pushManager.getSubscription();
+        if (sub && sub.options.applicationServerKey) {
+          const key = btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+          if (key !== config.publicKey) { await sub.unsubscribe(); sub=null; }
+        }
+        sub ||= await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:config.publicKey});
+        if (id !== API.meId()) return;
+        await http('PUT','/api/browser-push',{endpoint:sub.endpoint});
+        remember(id,'on');
+        active=true;
+        if (!automatic) await reg.showNotification('AutoReboot',{body:'Notifications are enabled.',icon:'/brand/icon-192.png',tag:'autoreboot-confirm'});
+      } else {
+        await http('PUT','/api/browser-push',{endpoint:null});
+        remember(id,'off');
+        active=false;
+        const reg=await navigator.serviceWorker.getRegistration('/');
+        const sub=await reg?.pushManager.getSubscription();
+        await sub?.unsubscribe();
+        toast('Browser notifications disabled');
+      }
+    } catch(error) {
+      if (!automatic) toast('Could not update notifications. Check browser permissions and retry.','bad');
+    } finally { busy=false; draw(); }
+  }
+  function check(){
+    const id = API.meId();
+    if (!id) { checked=''; active=false; return; }
+    draw();
+    if (checked===id || !available) return;
+    checked=id;
+    const saved=choice(id);
+    active=saved==='on' && Notification.permission==='granted';
+    draw();
+    if (active) { change(true,true); return; }
+    if (saved || Notification.permission==='denied') return;
+    const card=document.createElement('section');
+    card.className='card panel';
+    card.setAttribute('aria-label','Browser notifications');
+    card.style.cssText='position:fixed;inset:auto 16px calc(100px + env(safe-area-inset-bottom)) 16px;max-width:390px;margin:auto;z-index:100;box-shadow:var(--shadow)';
+    card.innerHTML='<b>Get AutoReboot notifications?</b><p class="muted">Receive alerts for new messages and account updates, even when this tab is closed.</p><div style="display:flex;gap:10px"><button class="btn btn-primary btn-sm">Enable notifications</button><button class="btn btn-ghost btn-sm">Not now</button></div>';
+    document.getElementById('app').append(card);
+    card.querySelector(".btn-primary").onclick=()=>{card.remove();change(true);};
+    card.querySelector('.btn-ghost').onclick=()=>{remember(id,'later');card.remove();};
+  }
+  document.addEventListener('click',e=>{ if(e.target.closest('[data-alert-settings]')) change(!active); });
+  navigator.serviceWorker?.addEventListener('message', e => {
+    if(e.data==='open-inbox') go(API.auth.isOwner()?'#/messages':'#/notifications');
+  });
+  return {button,check};
+})();
+
 function supportLinks(){
   const whatsapp = 'https://wa.me/919963082782?text=' + encodeURIComponent('Hi, I need some information about AutoReboot. Could you please help me?');
   return `<section class="support-links" aria-label="AutoReboot support">
@@ -2294,6 +2376,7 @@ Views.profile = ({tab}) => {
   if (tab==='settings'){
     const dark = document.documentElement.dataset.theme==='dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
     body = `<div class="card" style="overflow:hidden">
+      ${BrowserAlerts.button()}
       <button class="set-row" data-theme-toggle><span class="s-ic">${I(dark?'moon':'sun')}</span><span class="grow"><b>Dark mode</b><small>Easier on the eyes at night</small></span><span class="toggle ${dark?'on':''}"></span></button>
       <button class="set-row" data-pw><span class="s-ic">${I('lock')}</span><span class="grow"><b>Change password</b><small>Use at least 8 characters</small></span>${I('right','sm')}</button>
       <button class="set-row" data-export><span class="s-ic">${I('doc')}</span><span class="grow"><b>Download my data</b><small>Your listings, chats and requests as a JSON file</small></span>${I('right','sm')}</button>
@@ -2426,6 +2509,7 @@ Views.owner = ({tab='overview'}) => {
   const me = API.auth.me();
   return { nav:'owner', html: `${topbar({title:'Owner dashboard', sub:`Signed in as ${me.email}`, right:`<button class="btn btn-ghost btn-sm" data-ologout>${I('logout','xs')} Log out</button>`})}
     <div class="wrap page"><div class="ptabs"><a class="chip" href="#/messages">Support <span data-support-count></span></a>${TABS.map(([k,n])=>`<a class="chip ${tab===k?'on':''}" href="#/owner/${k}">${n}${k==='finance'&&Store.ownerCounts.financeNew?` <span class="count-pill">${Store.ownerCounts.financeNew}</span>`:''}</a>`).join('')}</div>
+    ${BrowserAlerts.button()}
     <div data-obody><p class="muted" style="text-align:center;padding:40px 0">Loading…</p></div></div>`,
   mount(root){
     $('[data-ologout]',root).onclick = async () => { await API.auth.logout(); toast('Logged out'); go('#/owner/login'); };
@@ -2668,6 +2752,7 @@ const App = {
     this.cleanup.forEach(f=>{ try{f();}catch(e){} }); this.cleanup = [];
     $('#layer').innerHTML = '';
     const raw = location.hash.replace(/^#\/?/, ''); const [path, qs=''] = raw.split('?'); const q = new URLSearchParams(qs);
+    if (path==='inbox') { location.replace(API.auth.isOwner()?'#/messages':'#/notifications'); return; }
     const r = this.match(path);
     if (r.auth === 'owner' && !API.auth.isOwner()){ location.replace('#/owner/login'); return; }
     if (r.auth === true && API.auth.isOwner() && !['messages','chat'].includes(r.name)){ location.replace('#/owner'); return; }
@@ -2690,6 +2775,7 @@ const App = {
     $('#app').classList.toggle('is-chat', !!v.chat);
     if (!v.chat) window.scrollTo(0, 0);
     const root = $('#app'); v.mount && v.mount(root);
+    BrowserAlerts.check();
     this.refreshBadges();
     const t = $('.topbar h1', root)?.textContent || $('.auth-card h1', root)?.textContent;
     document.title = (r.name==='home' ? 'Autoreboot · Commercial Vehicle Marketplace' : (t ? t + ' · Autoreboot' : 'Autoreboot'));

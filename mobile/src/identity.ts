@@ -31,20 +31,3 @@ export async function apple() {
       .join(" "),
   });
 }
-export async function enablePush() {
-  const projectId = Constants.easConfig?.projectId;
-  if (!projectId || !installed)
-    throw Error(
-      "Device notifications require a configured EAS build. In-app notifications are available.",
-    );
-  const n = await import("expo-notifications");
-  if (Platform.OS === "android")
-    await n.setNotificationChannelAsync("default", {
-      name: "Updates",
-      importance: n.AndroidImportance.HIGH,
-    });
-  if (!(await n.requestPermissionsAsync()).granted)
-    throw Error("Allow notifications in device settings.");
-  const token = (await n.getExpoPushTokenAsync({ projectId })).data;
-  await api("devices", { token }, "PUT");
-}
