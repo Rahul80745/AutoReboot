@@ -1,3 +1,14 @@
+const androidPackage = "in.autoreboot.marketplace";
+const servicesFile = process.env.GOOGLE_SERVICES_JSON;
+let firebaseProject = "";
+if (servicesFile && require("fs").existsSync(servicesFile)) {
+  const config = JSON.parse(require("fs").readFileSync(servicesFile, "utf8"));
+  firebaseProject = config.project_info?.project_id;
+  if (firebaseProject !== "drag-n-drop-cce47" ||
+      !config.client?.some(c => c.client_info?.android_client_info?.package_name === androidPackage)) {
+    throw new Error("Use google-services.json for in.autoreboot.marketplace in drag-n-drop-cce47");
+  }
+}
 const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
 const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
 module.exports = {
@@ -16,7 +27,7 @@ module.exports = {
   },
   android: {
     versionCode: 6,
-    package: "in.autoreboot.marketplace",
+    package: androidPackage,
     ...(process.env.GOOGLE_SERVICES_JSON
       ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
       : {}),
@@ -48,5 +59,5 @@ module.exports = {
       ? [["@react-native-google-signin/google-signin", { iosUrlScheme }]]
       : []),
   ],
-  extra: { firebaseProject: process.env.GOOGLE_SERVICES_JSON ? require("fs").existsSync(process.env.GOOGLE_SERVICES_JSON) ? JSON.parse(require("fs").readFileSync(process.env.GOOGLE_SERVICES_JSON, "utf8")).project_info.project_id : "" : "", ...(projectId ? { eas: { projectId } } : {}) },
+  extra: { firebaseProject, ...(projectId ? { eas: { projectId } } : {}) },
 };

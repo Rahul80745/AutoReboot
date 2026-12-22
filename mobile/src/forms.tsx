@@ -3,6 +3,7 @@ import {
   View,
   Pressable,
   Switch,
+  useWindowDimensions,
   Platform,
   Alert,
   Linking,
@@ -433,6 +434,53 @@ export function Loan({ l }: { l: Vehicle }) {
     </>
   );
 }
+const sellPhotos: Record<string, number> = {
+  trucks: require("../assets/sell/tata.png"),
+  "mini-trucks": require("../assets/sell/mini-truck.webp"),
+  tractors: require("../assets/sell/tractor.webp"),
+  buses: require("../assets/sell/bus.webp"),
+  construction: require("../assets/sell/excavator.webp"),
+  farm: require("../assets/sell/harvester.webp"),
+  "three-wheeler": require("../assets/sell/three-wheeler.webp"),
+};
+
+function SellCategories({ choose }: { choose: (id: string) => void }) {
+  const { width, fontScale } = useWindowDimensions();
+  const { c } = useApp();
+  const space = width / Math.max(1, fontScale);
+  const cardWidth = space >= 1000 ? "24%" : space >= 600 ? "32%" : space >= 300 ? "48%" : "100%";
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>
+      {CATS.map((item) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          accessibilityLabel={item.name}
+          onPress={() => choose(item.id)}
+          style={({ pressed }) => ({
+            width: cardWidth,
+            backgroundColor: c.card,
+            borderRadius: 20,
+            borderWidth: 2,
+            borderColor: pressed ? c.accent : c.line,
+            padding: 10,
+            gap: 8,
+          })}
+        >
+          <Image
+            source={sellPhotos[item.id]}
+            contentFit="contain"
+            style={{ width: "100%", aspectRatio: 1.5 }}
+          />
+          <T bold size={14} style={{ textAlign: "center" }}>
+            {item.name}
+          </T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function Sell({ listing }: { listing?: Vehicle }) {
   const { d, run, refresh } = useApp();
   const [v, set] = useState<RecordData>(() =>
@@ -455,16 +503,7 @@ export function Sell({ listing }: { listing?: Vehicle }) {
         <T bold size={22}>
           What are you selling?
         </T>
-        <Box>
-          {CATS.map((item) => (
-            <Menu
-              key={item.id}
-              title={item.name}
-              icon="truck"
-              onPress={() => change("category", item.id)}
-            />
-          ))}
-        </Box>
+        <SellCategories choose={(id) => change("category", id)} />
       </>
     );
   const group = v.category === "trucks" ? "trucks/" + v.subtype : v.category;
