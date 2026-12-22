@@ -586,7 +586,29 @@ test('mobile and web share records but use independent, revocable sessions', asy
   assert.ok((await (await call('bootstrap')).json()).messages.some(m=>m.chatId===chat.id&&m.text==='Available?'));
   assert.equal((await call('devices','PUT',{token:'wrong'})).status,400);
   assert.equal((await call('devices','PUT',{token:'ExponentPushToken[local_test_only]'})).status,200);
+  const { db } = await import('../server/db.js');
+  const device = {platform:'fcm', project:'demo-project', token:'test_token:'+'a'.repeat(100)};
+  const previous = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const saved = () => db.prepare('SELECT token FROM push_devices WHERE token=?').get('fcm:'+device.token);
+  try {
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    assert.equal((await call('devices','PUT',device)).status,503);
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+      project_id:device.project, client_email:'test@example.com', private_key:'test-only'
+    });
+    assert.equal((await call('devices','PUT',{...device, project:'other'})).status,400);
+    assert.equal((await call('devices','PUT',{...device, token:'bad'})).status,400);
+    assert.equal((await call('devices','PUT',device)).status,200);
+    assert.ok(saved());
+    assert.equal((await call('devices','PUT',{token:null})).status,200);
+    assert.equal(saved(),undefined);
+    assert.equal((await call('devices','PUT',device)).status,200);
+  } finally {
+    if (previous === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = previous;
+  }
   await call('auth/logout','POST',{});
+  assert.equal(saved(),undefined);
   assert.equal((await call('devices','PUT',{token:null})).status,401);
   assert.equal((await (await call('auth/me')).json()).user,null);
   assert.equal((await web('GET','/api/auth/me')).data.user.email,person.email);

@@ -1,8 +1,10 @@
 const androidPackage = "in.autoreboot.marketplace";
-const servicesFile = process.env.GOOGLE_SERVICES_JSON;
+const fs = require("fs");
+const localConfig = require("path").join(__dirname, "google-services.json");
+const servicesFile = process.env.GOOGLE_SERVICES_JSON || (fs.existsSync(localConfig) ? localConfig : undefined);
 let firebaseProject = "";
-if (servicesFile && require("fs").existsSync(servicesFile)) {
-  const config = JSON.parse(require("fs").readFileSync(servicesFile, "utf8"));
+if (servicesFile) {
+  const config = JSON.parse(fs.readFileSync(servicesFile, "utf8"));
   firebaseProject = config.project_info?.project_id;
   if (firebaseProject !== "drag-n-drop-cce47" ||
       !config.client?.some(c => c.client_info?.android_client_info?.package_name === androidPackage)) {
@@ -28,8 +30,8 @@ module.exports = {
   android: {
     versionCode: 6,
     package: androidPackage,
-    ...(process.env.GOOGLE_SERVICES_JSON
-      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
+    ...(servicesFile
+      ? { googleServicesFile: servicesFile }
       : {}),
     blockedPermissions: ["android.permission.RECORD_AUDIO"],
   },

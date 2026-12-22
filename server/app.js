@@ -342,11 +342,20 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   });
 
   api.put('/devices', needUser, (req, res) => {
-    const token = req.body?.token;
-    const session = crypto.createHash('sha256').update(req.token).digest('hex');
+    let token = req.body?.token;
+    const session = crypto_sha(req.token);
     if (token === null) db.prepare('DELETE FROM push_devices WHERE session_hash=?').run(session);
     else {
-      if (typeof token !== 'string' || !/^(Expo|Exponent)PushToken\[[a-zA-Z0-9_-]{10,160}\]$/.test(token)) return res.status(400).json({ error: 'Invalid device' });
+      if (req.body?.platform === 'fcm') {
+        if (typeof token !== 'string' || !/^[A-Za-z0-9_:-]{32,4096}$/.test(token))
+          return res.status(400).json({error:'Invalid Android token'});
+        const project = firebaseProject();
+        if (!project) return res.status(503).json({error:'Android push is not configured'});
+        if (req.body.project !== project) return res.status(400).json({error:'Android project mismatch'});
+        token = 'fcm:' + token;
+      } else if (typeof token !== 'string' || !/^(Expo|Exponent)PushToken\[[a-zA-Z0-9_-]{10,160}\]$/.test(token)) {
+        return res.status(400).json({error:'Invalid device'});
+      }
       db.prepare('INSERT OR REPLACE INTO push_devices (token, session_hash) VALUES (?, ?)').run(token, session);
     }
     res.json({ok:true});
