@@ -1,0 +1,24 @@
+name: Check Expo packages
+on:
+  push:
+    branches: [build/notification-preview-105]
+    paths: [.github/workflows/check-expo-deps.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - working-directory: mobile
+        run: |
+          npm ci --ignore-scripts
+          node -e "let v=require('expo/bundledNativeModules.json'); let p=require('./package.json'); for(let n of ['expo-background-task','expo-task-manager']) p.dependencies[n]=v[n];require('fs').writeFileSync('package.json',JSON.stringify(p,null,2))"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --stat
+          node -e "const a=JSON.parse(require('child_process').execSync('git show HEAD:mobile/package-lock.json')),b=require('./package-lock.json');for(let [k,v] of Object.entries(b.packages))if(JSON.stringify(a.packages[k])!==JSON.stringify(v)) console.log('ADDENTRY '+JSON.stringify([k,v]))"
