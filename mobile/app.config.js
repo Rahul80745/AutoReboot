@@ -16,7 +16,7 @@ const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
 module.exports = {
   name: "AutoReboot",
   slug: "autoreboot",
-  version: "1.0.5",
+  version: "1.0.6",
   scheme: "autoreboot",
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -28,7 +28,7 @@ module.exports = {
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
-    versionCode: 6,
+    versionCode: 7,
     package: androidPackage,
     ...(servicesFile
       ? { googleServicesFile: servicesFile }
@@ -40,7 +40,7 @@ module.exports = {
     "expo-font",
     "expo-secure-store",
     "expo-apple-authentication",
-    ["expo-notifications", { defaultChannel: "updates" }],
+    ["expo-notifications", { defaultChannel: "updates", icon: "./assets/notification-icon.png" }],
     [
       "expo-splash-screen",
       {
