@@ -478,7 +478,7 @@ textarea.input{height:auto;padding:12px 14px;resize:vertical;min-height:110px}
 .my-row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .status{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px}
 .status.active{background:var(--green-50);color:var(--green)} .status.sold{background:var(--line-2);color:var(--ink-2)}
-.status.new{background:var(--amber-50);color:#C27500} .status.contacted{background:var(--blue-50);color:var(--blue)}
+.status.pending,.status.new{background:var(--amber-50);color:#C27500} .status.contacted{background:var(--blue-50);color:var(--blue)}
 @media (max-width:600px){.my-row{flex-wrap:wrap}.my-row .acts{width:100%;justify-content:flex-start}}
 .set-row{display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid var(--line-2);width:100%;text-align:left}
 .set-row:last-child{border-bottom:0}
@@ -1364,7 +1364,7 @@ const Sync = {
     const prevMe = Store.me && Store.me.id, prevMsgs = Store.messages.length, prevNoti = Store.notifications.length, prevChats = Store.chats.length;
     const prevReads = Store.chats.reduce((s,c) => s + (c.otherRead||0), 0);
     Store.support = d.support; Store.skew = d.now - Date.now(); if (d.formFields) Store.formFields = d.formFields; Store.banners = d.banners || []; Store.googleClientId = d.googleClientId || ''; Store.layoutHidden = d.layoutHidden || [];
-    const prevFin = Store.ownerCounts.financeNew; Store.ownerCounts = d.ownerCounts || {financeNew:0}; Store.demo = !!d.demo; Store.me = d.user;
+    const prevPending = Store.ownerCounts.pending, prevFin = Store.ownerCounts.financeNew; Store.ownerCounts = d.ownerCounts || {financeNew:0}; Store.demo = !!d.demo; Store.me = d.user;
     Store.users = {}; (d.users||[]).forEach(u => Store.users[u.id] = u);
     const keep = new Set(d.listingIds), byId = new Map(Store.listings.filter(l => keep.has(l.id)).map(l => [l.id, l]));
     d.listings.forEach(l => { const old = byId.get(l.id); byId.set(l.id, old ? {...l, views:Math.max(l.views, old.views||0)} : l); });
@@ -1378,7 +1378,7 @@ const Sync = {
     Realtime.sync();
     const readChanged = Store.chats.reduce((s,c) => s + (c.otherRead||0), 0) !== prevReads;
     if (Store.messages.length !== prevMsgs) Object.keys(API.chats.typing).forEach(k => { API.chats.typing[k] = false; }); // a message arrived: they stopped typing
-    return { signedOut: !!prevMe && !Store.me, readChanged, financeUp: !!prevMe && Store.ownerCounts.financeNew > prevFin, newMsgs: Store.messages.length !== prevMsgs, newNoti: Store.notifications.length !== prevNoti, chatsChanged: Store.chats.length !== prevChats };
+    return { signedOut: !!prevMe && !Store.me, readChanged, queueChanged: prevPending !== Store.ownerCounts.pending, financeUp: !!prevMe && Store.ownerCounts.financeNew > prevFin, newMsgs: Store.messages.length !== prevMsgs, newNoti: Store.notifications.length !== prevNoti, chatsChanged: Store.chats.length !== prevChats };
   },
   pull(){
     if (this.inflight){ this.again = true; return this.inflight; }
@@ -1392,6 +1392,8 @@ const Sync = {
     if (ch.signedOut){ toast('You have been signed out','bad'); App.render(); return; }
     App.refreshBadges();
     const h = location.hash;
+    if (ch.queueChanged && ['#/owner','#/owner/overview','#/owner/listings','#/owner/pending'].includes(h)) App.render();
+    if (ch.newNoti && (h.startsWith('#/profile/listings') || h.startsWith('#/v/'))) App.render();
     if (ch.financeUp){ toast('New finance request received'); if (h === '#/owner' || h === '#/owner/overview' || h === '#/owner/finance') App.render(); }
     if ((ch.newMsgs || ch.readChanged) && h.startsWith('#/chat/') && App.chatDraw) App.chatDraw();
     else if ((ch.newMsgs || ch.newNoti || ch.chatsChanged) && (h === '#/messages' || h === '#/notifications')) App.render();
@@ -1681,7 +1683,7 @@ const BrowserAlerts = (() => {
   }
   document.addEventListener('click',e=>{ if(e.target.closest('[data-alert-settings]')) change(!active); });
   navigator.serviceWorker?.addEventListener('message', e => {
-    if(e.data==='open-inbox') go(API.auth.isOwner()?'#/messages':'#/notifications');
+    if(e.data==='open-inbox') go(API.auth.isOwner()?(Store.ownerCounts.pending?'#/owner/pending':'#/messages'):'#/notifications');
   });
   return {button,check};
 })();
@@ -1961,8 +1963,9 @@ Views.details = ({id}) => {
   const seller = API.auth.user(l.sellerId); const me = API.meId(); const mine = me === l.sellerId;
   const imgs = imgsOf(l);
   const similar = API.listings.querySync({category:l.category, subtype:l.subtype||undefined}).filter(x=>x.id!==l.id).slice(0,8);
-  const backTo = l.category==='trucks' ? `#/list/trucks/${l.subtype}` : `#/list/${l.category}/_`;
-  const hid = k => Store.layoutHidden.includes(k);
+  const pending = l.status === 'pending', reviewing = pending && API.auth.isOwner();
+  const backTo = reviewing ? '#/owner/pending' : pending ? '#/profile/listings' : l.category==='trucks' ? `#/list/trucks/${l.subtype}` : `#/list/${l.category}/_`;
+  const hid = k => !reviewing && Store.layoutHidden.includes(k);
   const has = x => x[2] !== '' && x[2] != null;
   const specs = [['spec_usage','gauge',usageLabel(l),usageFmt(l)],['spec_engine','engine','Engine',l.engine],['spec_power','bolt','Power',l.power],['spec_load','weight',l.category==='buses'?'Seating':'Load Capacity',l.load],['spec_location','pin','Location',`${l.city}, ${STATE_CODE[l.state]||''}`]]
     .filter(x => !hid(x[0]) && x[3] !== '' && x[3] != null);
@@ -1971,11 +1974,12 @@ Views.details = ({id}) => {
     .filter(x => !hid(x[0]) && x[2] !== '' && x[2] != null);
   const btnChat = hid('chat') ? '' : `<button class="btn btn-outline" data-chat>${I('msg')} Message with seller</button>`;
   const btnFin = hid('finance') ? '' : `<a href="#/finance/${l.id}" class="btn btn-primary">${I('bank')} Check finance options</a>`;
-  const ctas = mine
+  const ctas = pending ? '' : mine
     ? (l.status==='removed' ? '' : `<a href="#/sell/${l.id}" class="btn btn-outline">${I('edit')} Edit listing</a><button class="btn btn-primary" data-sold>${I('check')} ${l.status==='sold'?'Mark as available':'Mark as sold'}</button>`)
     : `${btnChat}${btnFin}${btnFin ? '<div class="note">Get best loan offers for this vehicle</div>' : ''}`;
-  return { nav:'home', html: `${topbar({back:backTo, title:typeLabel(l), sub:'Vehicle Details', right:`${heartBtn(l.id,'icon-btn')}${hid('share')?'':`<button class="icon-btn" data-share aria-label="Share">${I('share')}</button>`}`})}
+  return { nav:'home', html: `${topbar({back:backTo, title:typeLabel(l), sub:'Vehicle Details', right:pending?'':`${heartBtn(l.id,'icon-btn')}${hid('share')?'':`<button class="icon-btn" data-share aria-label="Share">${I('share')}</button>`}`})}
   <div class="wrap page">
+    ${pending?`<div class="notice"><span class="n-ic">${I('info')}</span><div><b>Pending review</b><br>${reviewing?'Review the photos, seller and vehicle details before publishing.':'Only you and the owner can see this listing until it is approved.'}</div></div>`:''}
     ${l.status==='sold'?`<div class="notice" style="background:var(--line-2);border-color:var(--line)"><span class="n-ic">${I('info')}</span><div><b style="color:var(--ink)">This vehicle is marked as sold.</b><br>Browse similar vehicles below.</div></div>`:''}
     ${l.status==='removed'?`<div class="notice" style="background:var(--primary-50);border-color:var(--primary-100)"><span class="n-ic">${I('info')}</span><div><b style="color:var(--ink)">This listing was removed by the Autoreboot team.</b><br>It is hidden from buyers.</div></div>`:''}
     <div class="det-grid">
@@ -1992,7 +1996,7 @@ Views.details = ({id}) => {
         ${seller.reviews && !hid('rating') && !hid('seller')?`<div class="stars" style="padding-bottom:14px">${I('star','sm')} ${seller.rating} <span class="muted">(${seller.reviews} Reviews)</span></div>`:''}
         ${hid('location')?'':`<div style="display:flex;align-items:center;gap:10px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink-2)">${I('pin','sm')} ${esc(l.city)}, ${esc(l.state)}</div>`}
         ${hid('views')?'':`<div style="display:flex;align-items:center;gap:10px;padding-top:10px;color:var(--ink-3);font-size:13px">${I('eye','xs')} ${l.views||0} views</div>`}
-        ${mine || (hid('chat') && hid('finance'))?'':`<div class="side-ctas">${hid('chat')?'':`<button class="btn btn-outline" data-chat>${I('msg')} Message seller</button>`}${hid('finance')?'':`<a href="#/finance/${l.id}" class="btn btn-primary">${I('bank')} Check finance</a>`}</div>`}
+        ${pending || mine || (hid('chat') && hid('finance'))?'':`<div class="side-ctas">${hid('chat')?'':`<button class="btn btn-outline" data-chat>${I('msg')} Message seller</button>`}${hid('finance')?'':`<a href="#/finance/${l.id}" class="btn btn-primary">${I('bank')} Check finance</a>`}</div>`}
       </aside>
     </div>
     ${specs.length?`<div class="card specs">${specs.map(([,ic,k,v])=>`<div class="spec">${I(ic)}<div style="min-width:0"><small>${esc(k)}</small><b>${esc(v)}</b></div></div>`).join('')}</div>`:''}
@@ -2003,12 +2007,24 @@ Views.details = ({id}) => {
       </div>
       ${hid('details')||!kv.length?'':`<div class="card panel"><h3>Vehicle Details</h3>${kv.map(([,k,v])=>`<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`}
     </div>
-    ${hid('posted')?'':`<div class="posted"><div>${I('cal','xs')} Posted on ${dateLong(l.createdAt)}</div><div>${I('doc','xs')} Listing ID: ${esc(l.id)}</div></div>`}
+    ${hid('posted')?'':`<div class="posted"><div>${I('cal','xs')} ${pending?'Submitted':'Posted'} on ${dateLong(l.createdAt)}</div><div>${I('doc','xs')} Listing ID: ${esc(l.id)}</div></div>`}
+    ${pending?`<div class="card panel" style="display:flex;gap:12px;flex-wrap:wrap">${reviewing?`<button class="btn btn-primary" data-review="active">${I('check')} Approve</button><button class="btn btn-outline" data-review="removed">Remove</button><a class="btn btn-ghost" href="#/owner/pending">Back to queue</a>`:`<a href="#/sell/${l.id}" class="btn btn-outline">Edit submission</a>`}</div>`:''}
     ${ctas?`<div class="cta-row">${ctas}</div>`:''}
     ${similar.length && !hid('similar')?`<div class="sec-head"><h2>Similar vehicles</h2><a class="link" href="${backTo}">See all ${I('right','xs')}</a></div><div class="recent">${similar.map(miniCard).join('')}</div>`:''}
   </div>`,
   mount(root){
-    if (!App.viewed.has(l.id)) { App.viewed.add(l.id); API.listings.view(l.id); }
+    if (reviewing) $$('[data-review]',root).forEach(b => b.onclick = async () => {
+      const approve = b.dataset.review === 'active';
+      if (!await confirmSheet({title:approve?'Approve this listing?':'Remove this submission?', body:approve?'Buyers will see the vehicle immediately.':'The vehicle will stay hidden and the seller will be notified.',ok:approve?'Approve':'Remove'})) return;
+      b.disabled = true;
+      try {
+        await http('PATCH','/api/owner/listings/'+encodeURIComponent(l.id),{status:b.dataset.review,reviewedAt:l.updatedAt});
+        await Sync.pull();
+        toast(approve?'Listing approved and published':'Submission removed');
+        go('#/owner/pending');
+      } catch(e) { b.disabled=false; toast(e.message,'bad'); await Sync.pull().catch(()=>{}); App.render(); }
+    });
+    if (!pending && !App.viewed.has(l.id)) { App.viewed.add(l.id); API.listings.view(l.id); }
     let i = 0;
     const show = n => { i=(n+imgs.length)%imgs.length; $('[data-main]',root).innerHTML=renderImg(imgs[i], l.title); $('[data-count]',root).textContent=`${i+1} / ${imgs.length}`; $$('[data-thumb]',root).forEach((t,k)=>t.classList.toggle('on',k===i)); };
     $$('[data-thumb]',root).forEach(t=>t.onclick=()=>show(+t.dataset.thumb));
@@ -2306,7 +2322,7 @@ Views.sell = ({id}) => {
       const cat = catById(d.category);
       const sections = FORM_GROUPS.map(g => { const html = fieldsOn().filter(f=>f.group===g).map(fieldHtml).join(''); return html.trim() ? `<div class="card panel group-${g}" style="margin-bottom:14px"><h2 style="margin:0 0 12px;font-size:18px">${FORM_TITLES[g]}</h2><div class="grid2">${html}</div></div>` : ''; }).join('');
       box.innerHTML = `<div class="card panel" style="margin-bottom:14px;display:flex;align-items:center;gap:14px;padding:12px 16px"><div style="width:84px;flex:none">${catArt(cat.id, cat.id==='trucks'?(d.subtype||'lorries'):null, cat.id==='trucks'?'#1D4ED8':cat.color)}</div><div class="grow"><small class="muted">Selling</small><div><b style="font-size:17px">${esc(cat.name)}</b></div></div>${editing?'':'<button type="button" class="link" data-change>Change</button>'}</div><div class="sell-sections">${sections}</div>`;
-      foot.innerHTML = `<div style="display:flex;gap:10px;margin-top:6px"><button class="btn btn-ghost" data-prev style="flex:1">Back</button><button class="btn btn-primary" data-next style="flex:2">${editing?`${I('check')} Save changes`:`${I('check')} Publish listing`}</button></div>`;
+      foot.innerHTML = `<p class="muted">${editing?'Saving changes hides this vehicle until the owner approves it again.':'Your vehicle will be visible to buyers after owner approval.'}</p><div style="display:flex;gap:10px;margin-top:6px"><button class="btn btn-ghost" data-prev style="flex:1">Back</button><button class="btn btn-primary" data-next style="flex:2">${editing?`${I('check')} Resubmit for review`:`${I('check')} Submit for review`}</button></div>`;
       bind();
     };
     const bind = () => {
@@ -2337,7 +2353,7 @@ Views.sell = ({id}) => {
       try {
         const l = editing ? await API.listings.update(editing.id, d) : await API.listings.create(d);
         if (!editing) try { localStorage.removeItem(DKEY); } catch(er){}
-        toast(editing ? 'Changes saved' : 'Listing published'); App.refreshBadges(); go('#/v/'+l.id);
+        toast('Submitted for owner review'); App.refreshBadges(); go('#/v/'+l.id);
       } catch(er){ draw(); if (er.field) showErr(er); else toast(er.message,'bad'); }
     };
     draw();
@@ -2354,8 +2370,8 @@ Views.profile = ({tab}) => {
   if (!title) tab = '';
   let body = '';
   if (tab==='listings') body = mine.length ? mine.map(l=>`<div class="card my-row"><a class="thumb" href="#/v/${l.id}">${cover(l)}</a><div class="mid"><h4>${esc(l.title)}</h4><div class="price" style="font-size:16px">${inr(l.price)}</div>
-      <div class="muted" style="font-size:12.5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="status ${l.status}">${l.status==='sold'?'Sold':l.status==='removed'?'Removed by admin':'Active'}</span>${I('eye','xs')} ${l.views||0} views · ${esc(l.id)} · ${ago(l.createdAt)}</div></div>
-      <div class="acts">${l.status==='removed'?'':`<a href="#/sell/${l.id}" class="btn btn-ghost btn-sm">${I('edit','xs')} Edit</a><button class="btn btn-ghost btn-sm" data-toggle="${l.id}">${l.status==='sold'?'Mark available':'Mark sold'}</button>`}<button class="btn btn-ghost btn-sm" data-del="${l.id}" aria-label="Delete">${I('trash','xs')}</button></div></div>`).join('')
+      <div class="muted" style="font-size:12.5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="status ${l.status}">${l.status==='pending'?'Pending review':l.status==='sold'?'Sold':l.status==='removed'?'Removed by admin':'Active'}</span>${I('eye','xs')} ${l.views||0} views · ${esc(l.id)} · ${ago(l.createdAt)}</div></div>
+      <div class="acts">${l.status==='pending'?`<a href="#/v/${l.id}" class="btn btn-ghost btn-sm">View submission</a>`:l.status==='removed'?'':`<a href="#/sell/${l.id}" class="btn btn-ghost btn-sm">${I('edit','xs')} Edit</a><button class="btn btn-ghost btn-sm" data-toggle="${l.id}">${l.status==='sold'?'Mark available':'Mark sold'}</button>`}<button class="btn btn-ghost btn-sm" data-del="${l.id}" aria-label="Delete">${I('trash','xs')}</button></div></div>`).join('')
     : emptyState('tag','You have not listed any vehicles','List your truck, tractor or bus in a few minutes and chat with buyers privately.', `<a href="#/sell" class="btn btn-primary">${I('plus','sm')} Sell your vehicle</a>`);
   if (tab==='favorites') body = favs.length ? `<div class="lgrid">${favs.map(lcard).join('')}</div>` : emptyState('heart','No saved vehicles','Tap the heart on any vehicle to save it here.', `<a href="#/buy" class="btn btn-primary">Browse vehicles</a>`);
   if (tab==='finance') body = fin.length ? fin.map(r=>{ const l=API.listings.get(r.listingId); return `<div class="card my-row">${l?`<a class="thumb" href="#/v/${l.id}">${cover(l)}</a>`:''}<div class="mid"><h4>${esc(c.support?'AutoReboot support':l?l.title:'Vehicle removed')}</h4><div class="muted" style="font-size:13px">${esc(r.name)} · ${esc(r.mobile)} · ${esc(r.city)}, ${esc(r.state)}</div><div class="muted" style="font-size:12.5px;margin-top:4px">Submitted ${ago(r.createdAt)}</div></div><div class="acts"><span class="status ${r.status}">${r.status==='new'?'Received':r.status==='contacted'?'Team in touch':'Completed'}</span></div></div>`; }).join('')
@@ -2505,7 +2521,7 @@ Views.auth = (_, q, mode='login', role='user') => {
 };
 /* ---- owner console ---- */
 Views.owner = ({tab='overview'}) => {
-  const TABS = [['overview','Overview'],['users','Users'],['listings','Listings'],['finance','Finance requests'],['layout','Listing page'],['banners','Banners'],['form','Sell form']];
+  const TABS = [['overview','Overview'],['pending','Pending review (' + (Store.ownerCounts.pending || 0) + ')'],['users','Users'],['listings','Listings'],['finance','Finance requests'],['layout','Listing page'],['banners','Banners'],['form','Sell form']];
   const me = API.auth.me();
   return { nav:'owner', html: `${topbar({title:'Owner dashboard', sub:`Signed in as ${me.email}`, right:`<button class="btn btn-ghost btn-sm" data-ologout>${I('logout','xs')} Log out</button>`})}
     <div class="wrap page"><div class="ptabs"><a class="chip" href="#/messages">Support <span data-support-count></span></a>${TABS.map(([k,n])=>`<a class="chip ${tab===k?'on':''}" href="#/owner/${k}">${n}${k==='finance'&&Store.ownerCounts.financeNew?` <span class="count-pill">${Store.ownerCounts.financeNew}</span>`:''}</a>`).join('')}</div>
@@ -2519,6 +2535,15 @@ Views.owner = ({tab='overview'}) => {
     const toolbar = (ph, extra='') => `<div class="otools"><input class="input" type="search" data-q placeholder="${ph}" aria-label="${ph}">${extra}</div>`;
     const debounce = (fn, ms=250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
+    if (tab === 'pending') {
+      const queue = Store.listings.filter(l=>l.status==='pending').sort((a,b)=>a.updatedAt-b.updatedAt);
+      body.innerHTML = queue.length ? queue.map(l=>`<div class="card my-row">
+        <a class="thumb" href="#/v/${esc(l.id)}">${cover(l)}</a>
+        <div class="mid"><h4>${esc(l.title)}</h4><div class="price">${inr(l.price)}</div>
+        <div class="muted">${esc(API.auth.user(l.sellerId)?.name || 'Seller')} · ${esc(l.city)} · ${esc(l.id)} · ${ago(l.updatedAt)}</div></div>
+        <div class="acts"><a class="btn btn-primary btn-sm" href="#/v/${esc(l.id)}">Review</a></div></div>`).join('')
+        : emptyState('checkCircle','No pending listings','New vehicle submissions will appear here.');
+    }
     if (tab === 'overview') API.owner.overview().then(o => {
       body.innerHTML = `<div class="ogrid">${[
         ['Users', o.users, `+${o.newUsers7d} this week${o.suspended?` · ${o.suspended} suspended`:''}`],
@@ -2559,13 +2584,13 @@ Views.owner = ({tab='overview'}) => {
 
     if (tab === 'listings'){
       let status = '';
-      body.innerHTML = toolbar('Search by title, ID, seller or city') + `<div class="ptabs" style="margin-top:0">${[['','All'],['active','Active'],['sold','Sold'],['removed','Removed']].map(([k,n])=>`<button class="chip ${k===''?'on':''}" data-st="${k}">${n}</button>`).join('')}</div><div data-list></div>`;
+      body.innerHTML = toolbar('Search by title, ID, seller or city') + `<div class="ptabs" style="margin-top:0">${[['','All'],['pending','Pending review'],['active','Active'],['sold','Sold'],['removed','Removed']].map(([k,n])=>`<button class="chip ${k===''?'on':''}" data-st="${k}">${n}</button>`).join('')}</div><div data-list></div>`;
       const list = $('[data-list]',body); let rows = [];
       const draw = () => { list.innerHTML = rows.length ? rows.map(l => `<div class="card my-row" data-lid="${esc(l.id)}"><div class="mid">
         <h4><a href="#/v/${esc(l.id)}">${esc(l.title)}</a> <span class="status ${l.status}">${l.status}</span></h4>
         <div class="price" style="font-size:15px">${inr(l.price)}</div>
         <div class="muted" style="font-size:12.5px">${esc(l.id)} · ${esc(l.sellerName)} · ${esc(l.city)}, ${esc(l.state)} · ${l.views} views · ${ago(l.createdAt)}</div></div>
-        <div class="acts"><button class="btn btn-ghost btn-sm" data-a="toggle">${l.status==='removed'?'Restore':'Remove'}</button><button class="btn btn-ghost btn-sm" data-a="delete" aria-label="Delete listing">${I('trash','xs')}</button></div></div>`).join('')
+        <div class="acts">${l.status==='pending'?`<a class="btn btn-primary btn-sm" href="#/v/${esc(l.id)}">Review</a>`:`<button class="btn btn-ghost btn-sm" data-a="toggle">${l.status==='removed'?'Restore':'Remove'}</button>`}<button class="btn btn-ghost btn-sm" data-a="delete" aria-label="Delete listing">${I('trash','xs')}</button></div></div>`).join('')
         : emptyState('tag','No listings found','Try a different search or filter.'); };
       const load = () => API.owner.listings($('[data-q]',body).value.trim(), status).then(r => { rows = r; draw(); }).catch(fail);
       $('[data-q]',body).oninput = debounce(load); load();

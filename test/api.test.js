@@ -84,6 +84,20 @@ test('users cannot reach owner endpoints', async () => {
   }
 });
 
+const reviewer = client();
+async function approveSubmission(listing) {
+  const owner = reviewer;
+  const queue = (await owner('GET','/api/owner/listings?status=pending')).data.listings;
+  assert.ok(queue.some(l => l.id===listing.id && l.status==='pending'));
+  assert.ok(queue.every(l => l.status==='pending'));
+  const item = (await owner('GET','/api/bootstrap')).data.listings.find(l=>l.id===listing.id);
+  assert.equal(item.status,'pending');
+  const review = () => owner('PATCH','/api/owner/listings/'+item.id,{status:'active',reviewedAt:item.updatedAt});
+  assert.equal((await review()).status,200);
+  assert.equal((await review()).status,409);
+  assert.ok((await client()('GET','/api/bootstrap')).data.listings.some(l=>l.id===item.id && l.status==='active'));
+}
+
 test('listing lifecycle and ownership checks', async () => {
   const seller = client(), other = client();
   await seller('POST', '/api/auth/login', { id: 'ravi@example.com', password: 'secret123', as: 'user' });
@@ -92,16 +106,32 @@ test('listing lifecycle and ownership checks', async () => {
   const created = await seller('POST', '/api/listings', vehicle);
   assert.equal(created.status, 201);
   const id = created.data.listing.id;
+  assert.equal(created.data.listing.status,'pending');
+  assert.ok(!(await client()('GET','/api/bootstrap')).data.listingIds.includes(id));
+  assert.ok(!(await other('GET','/api/bootstrap')).data.listings.some(l=>l.id===id));
+  assert.equal((await other('POST','/api/chats',{listingId:id})).status,404);
+  assert.equal((await other('POST','/api/favorites/'+id+'/toggle',{})).status,404);
+  assert.equal((await other('POST','/api/finance',{name:'Other Person',age:34,mobile:'9234567891',email:'other@gmail.com',city:'Pune',state:'Maharashtra',pincode:'411001',listingId:id})).status,404);
+  assert.equal((await seller('PATCH','/api/owner/listings/'+id,{status:'active',reviewedAt:created.data.listing.updatedAt})).status,403);
+  for (const status of ['active','sold']) assert.equal((await seller('POST','/api/listings/'+id+'/status',{status})).status,403);
   assert.match(id, /^MIN\d{6}$/);
   assert.equal((await other('PATCH', `/api/listings/${id}`, { price: 1 })).status, 403);
   assert.equal((await other('DELETE', `/api/listings/${id}`)).status, 403);
   assert.equal((await seller('PATCH', `/api/listings/${id}`, { price: 400000 })).data.listing.price, 400000);
+  await reviewer('POST','/api/auth/login',{id:'boss@example.com',password:'ownerpass1',as:'owner'});
+  assert.equal((await reviewer('PATCH','/api/owner/listings/'+id,{status:'active',reviewedAt:created.data.listing.updatedAt})).status,409);
+  await approveSubmission({id});
+  assert.ok((await seller('GET','/api/bootstrap')).data.notifications.some(n=>n.title==='Listing approved'));
   assert.equal((await seller('POST', `/api/listings/${id}/status`, { status: 'sold' })).data.listing.status, 'sold');
   // photos must be real image data URLs
   assert.equal((await seller('PATCH', `/api/listings/${id}`, { photos: ['javascript:alert(1)'] })).status, 400);
   // visible to a stranger
   const pub = await client()('GET', '/api/bootstrap');
   assert.ok(pub.data.listings.some((l) => l.id === id));
+  const edited = await seller('PATCH','/api/listings/'+id,{price:400000,status:'active'});
+  assert.equal(edited.data.listing.status,'pending');
+  assert.ok(!(await client()('GET','/api/bootstrap')).data.listingIds.includes(id));
+  await approveSubmission(edited.data.listing);
 });
 
 test('chat between two users, unread tracking, hide', async () => {
@@ -396,6 +426,7 @@ test('chat is realtime: instant push, typing indicator and seen receipts', async
   await buyer('POST', '/api/auth/register', { ...newUser, email: 'rt-buyer@example.com', phone: '9111111102' });
   assert.equal((await anon('GET', '/api/events')).status, 401); // stream needs a login
   const listing = (await seller('POST', '/api/listings', { ...vehicle, title: 'Realtime Ace' })).data.listing;
+  await approveSubmission(listing);
   const { data: { id: chatId } } = await buyer('POST', '/api/chats', { listingId: listing.id });
 
   const sellerStream = await openStream(seller.cookie());
@@ -581,6 +612,8 @@ test('mobile and web share records but use independent, revocable sessions', asy
   assert.equal((await (await call('bootstrap')).json()).user.city,'Hyderabad');
   const buyer=client();
   await buyer('POST','/api/auth/register',{...newUser, email:'second-mobile@example.com',phone:'9123456212'});
+  assert.equal(listing.status,'pending');
+  await approveSubmission(listing);
   const chat=(await buyer('POST','/api/chats',{listingId:listing.id})).data;
   await buyer('POST','/api/chats/'+chat.id+'/messages',{text:'Available?'});
   assert.ok((await (await call('bootstrap')).json()).messages.some(m=>m.chatId===chat.id&&m.text==='Available?'));

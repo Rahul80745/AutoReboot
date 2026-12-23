@@ -193,6 +193,12 @@ if (db.prepare('PRAGMA table_info(chats)').all().some(c => c.name === 'listing_i
 }
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS support_thread ON chats(buyer_id, seller_id) WHERE listing_id IS NULL');
 
+// Keep unreviewed rows in the original non-public state so older servers
+// also hide them. Existing rows, photos and foreign keys remain untouched.
+if (!db.prepare('PRAGMA table_info(listings)').all().some(c => c.name === 'pending_review')) {
+  db.exec("ALTER TABLE listings ADD COLUMN pending_review INTEGER NOT NULL DEFAULT 0 CHECK (pending_review IN (0,1) AND (pending_review=0 OR status='removed'))");
+}
+
 // migrations for databases created by earlier versions
 if (!db.prepare('PRAGMA table_info(finance_requests)').all().some((c) => c.name === 'email')) {
   db.exec("ALTER TABLE finance_requests ADD COLUMN email TEXT NOT NULL DEFAULT ''");
@@ -262,7 +268,7 @@ export const listingRow = (l) => l && ({
   title: l.title, year: l.year, tyres: l.tyres, emission: l.emission, fuel: l.fuel, transmission: l.transmission,
   km: l.km, engine: l.engine, power: l.power, load: l.load, ownership: l.ownership, regNo: l.reg_no, body: l.body,
   city: l.city, state: l.state, price: l.price, negotiable: !!l.negotiable, description: l.description,
-  highlights: JSON.parse(l.highlights), extras: JSON.parse(l.extras || '{}'), color: l.color, photos: JSON.parse(l.photos), status: l.status,
+  highlights: JSON.parse(l.highlights), extras: JSON.parse(l.extras || '{}'), color: l.color, photos: JSON.parse(l.photos), status: l.pending_review ? 'pending' : l.status,
   views: l.views, createdAt: l.created_at, updatedAt: l.updated_at,
 });
 

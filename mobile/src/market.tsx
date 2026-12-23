@@ -511,7 +511,26 @@ export function VehicleView({ l }: { l: Vehicle }) {
     saved = d.favorites.includes(l.id),
     mine = l.sellerId === d.user?.id,
     user = d.users.find((u) => u.id === l.sellerId);
-  const visible = (k: string) => !d.layoutHidden.includes(k);
+  const pending = l.status === "pending";
+  const reviewing = pending && d.user?.role === "owner";
+  const visible = (k: string) => reviewing || !d.layoutHidden.includes(k);
+  const review = (approve: boolean) => Alert.alert(
+    approve ? "Approve listing?" : "Remove submission?",
+    approve ? "Buyers will see this vehicle immediately." : "This vehicle will remain hidden and the seller will be notified.",
+    [{ text: "Cancel", style: "cancel" }, {
+      text: approve ? "Approve" : "Remove",
+      onPress: reviewDecision(approve),
+    }],
+  );
+  function reviewDecision(approve: boolean) {
+    return () => run(async () => {
+      await api("owner/listings/" + l.id, {
+        status: approve ? "active" : "removed", reviewedAt: l.updatedAt,
+      }, "PATCH");
+      await refresh();
+      go("owner", {}, true);
+    });
+  }
   useEffect(() => {
     api("listings/" + l.id + "/view", {}).catch(() => {});
   }, [l.id]);
@@ -569,7 +588,7 @@ export function VehicleView({ l }: { l: Vehicle }) {
         <T style={grow} dim>
           {index + 1} / {pics.length} · Tap to enlarge
         </T>
-        {visible("share") && (
+        {!pending && visible("share") && (
           <Icon
             label="Share"
             name="share"
@@ -578,7 +597,7 @@ export function VehicleView({ l }: { l: Vehicle }) {
             }
           />
         )}
-        <Icon
+        {!pending && <Icon
           label="Save"
           name="heart"
           active={saved}
@@ -586,13 +605,13 @@ export function VehicleView({ l }: { l: Vehicle }) {
             await api("favorites/" + l.id + "/toggle", {});
             await refresh();
           })}
-        />
+        />}
       </View>
       <T size={24} bold>
         {l.title}
       </T>
       <T bold size={26} color={c.accent}>
-        {money(l.price)} {l.status !== "active" ? "· " + l.status : ""}
+        {money(l.price)} {pending ? "· Pending review" : l.status !== "active" ? "· " + l.status : ""}
       </T>
       <T dim>
         {[
@@ -605,10 +624,14 @@ export function VehicleView({ l }: { l: Vehicle }) {
           .filter(Boolean)
           .join("  ·  ")}
       </T>
+      {pending && <Box>
+        <T bold>Pending review</T>
+        <T dim>{reviewing ? "Check the photos and details before publishing." : "Only you and the owner can see this vehicle until it is approved."}</T>
+      </Box>}
       {mine ? (
         <>
-          <Btn label="Edit listing" onPress={() => go("sell", { id: l.id })} />
-          {l.status !== "removed" && (
+          {l.status !== "removed" && <Btn label="Edit listing" onPress={() => go("sell", { id: l.id })} />}
+          {!pending && l.status !== "removed" && (
             <Btn
               soft
               label={l.status === "active" ? "Mark sold" : "Mark available"}
@@ -646,7 +669,7 @@ export function VehicleView({ l }: { l: Vehicle }) {
               />
             </Box>
           )}
-          {visible("chat") && (
+          {d.user?.role !== "owner" && visible("chat") && (
             <Btn
               icon="message-circle"
               label="Chat with seller"
@@ -720,6 +743,12 @@ export function VehicleView({ l }: { l: Vehicle }) {
         <T>{l.highlights.join("  ·  ")}</T>
       )}
       {visible("description") && !!l.description && <T>{l.description}</T>}
+      {reviewing && (
+        <Box>
+          <Btn label="Approve" onPress={() => review(true)} />
+          <Btn soft label="Remove submission" onPress={() => review(false)} />
+        </Box>
+      )}
       {visible("posted") && (
         <T dim>
           {l.id} · {date(l.createdAt)}

@@ -38,6 +38,7 @@ const tabs = [
   ["profile", "Profile", "user"],
 ] as const;
 const titles: Record<string, string> = {
+  owner: "Owner review",
   browse: "Buy",
   search: "Search",
   sell: "Sell a vehicle",
@@ -246,13 +247,25 @@ function Support() {
   );
 }
 function Body({ screen: s, p }: { screen: string; p: RecordData }) {
-  const { d, run, refresh, c } = useApp(),
+  const { d, run, refresh, c, logout } = useApp(),
     l = d.listings.find((x) => x.id === p.id);
+  if (s === "owner") {
+    const queue = d.listings.filter(x => x.status === "pending").sort((a,b) => a.updatedAt - b.updatedAt);
+    return (
+      <>
+        <T bold size={22}>Pending review ({queue.length})</T>
+        <T dim>{queue.length ? "Open a vehicle to check its details and approve it." : "No vehicles awaiting review."}</T>
+        {queue.map(item => <Listing key={item.id} l={item} />)}
+        <Btn label="Customer support" soft onPress={() => go("messages")} />
+        <Btn label="Log out" soft onPress={logout} />
+      </>
+    );
+  }
   if (s === "support") return <Support />;
   if (s === "home") return <Home />;
   if (s === "browse") return <Browse p={p} />;
   if (s === "search") return <Search p={p} />;
-  if (s === "login") return <Login />;
+  if (s === "login") return <Login key={p.page} owner={p.page === "owner"} />;
   if (s === "vehicle" || s === "loan" || (s === "sell" && p.id)) {
     if (!l) return <T>Listing unavailable</T>;
     if (s === "vehicle") return <VehicleView l={l} />;
@@ -395,8 +408,11 @@ export default function Screen() {
   const p = useLocalSearchParams<Record<string, string>>();
   const { d, c, offline, busy, run, refresh } = useApp();
   const target = p.page || "home";
-  const s =
-    !d.user &&
+  const owner = d.user?.role === "owner";
+  const s = owner && !["vehicle","messages","chat"].includes(target)
+    ? "owner"
+    : target === "owner" && d.user ? "profile"
+    : !d.user &&
     !["home", "browse", "search", "seller", "vehicle"].includes(target)
       ? "login"
       : target;
@@ -448,7 +464,7 @@ export default function Screen() {
             </>
           )}
           {busy && <ActivityIndicator color={c.accent} />}
-          {s !== "login" && (
+          {!owner && s !== "login" && (
             <>
               <Icon
                 name="heart"
@@ -493,7 +509,7 @@ export default function Screen() {
             />
           </ScrollView>
         )}
-        {s !== "chat" && (
+        {!owner && s !== "chat" && (
           <View
             style={{
               ...row,

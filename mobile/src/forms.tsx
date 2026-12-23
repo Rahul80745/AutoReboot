@@ -35,27 +35,30 @@ import {
   date,
 } from "./ui";
 import { CATS, SUBS, STATES, BRAND_SERIES } from "./catalog";
-export function Login() {
+export function Login({ owner = false }: { owner?: boolean }) {
   const path = usePathname();
   const { d, run, refresh, c, dark } = useApp();
   const [signup, mode] = useState(false),
     [v, update] = useState<RecordData>({});
   const done = async () => {
     await refresh();
+    if (owner) return go("owner", {}, true);
     if (path !== "/login") return;
     if (router.canGoBack()) router.back();
     else go("home", {}, true);
   };
   return (
     <>
+      <Pressable onLongPress={() => go("owner")} disabled={owner}>
       <Image
         source={require("../assets/logo.png")}
         style={{ height: 54 }}
         contentFit="contain"
       />
+      </Pressable>
       <Box>
         <T bold size={26}>
-          {signup ? "Create your account" : "Welcome back"}
+          {owner ? "Owner sign in" : signup ? "Create your account" : "Welcome back"}
         </T>
         <T dim>Use your AutoReboot account on any device.</T>
         {(signup
@@ -91,11 +94,12 @@ export function Login() {
           label={signup ? "Create account" : "Log in"}
           onPress={() =>
             run(async () => {
-              await api(signup ? "auth/register" : "auth/login", v);
+              await api(signup ? "auth/register" : "auth/login", owner ? { ...v, as: "owner" } : v);
               await done();
             })
           }
         />
+        {!owner && <>
         {installed &&
           !!d.googleClientId &&
           (Platform.OS === "android"
@@ -147,6 +151,7 @@ export function Login() {
               : "New to AutoReboot? Sign up"}
           </T>
         </Pressable>
+        </>}
       </Box>
       <Help />
       <Btn label="Continue browsing" soft onPress={() => go("home")} />
@@ -655,8 +660,11 @@ export function Sell({ listing }: { listing?: Vehicle }) {
           </Box>
         ) : null;
       })}
+      <T dim>
+        {listing ? "Saving changes hides this vehicle until the owner approves it again." : "Your vehicle will be visible to buyers after owner approval."}
+      </T>
       <Btn
-        label={listing ? "Save changes" : "Publish listing"}
+        label={listing ? "Resubmit for review" : "Submit for review"}
         onPress={() =>
           run(async () => {
             const result = await api(

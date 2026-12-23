@@ -341,7 +341,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
     res.json({ok:true});
   });
 
-  api.put('/devices', needUser, (req, res) => {
+  api.put('/devices', needAuth, (req, res) => {
     let token = req.body?.token;
     const session = crypto_sha(req.token);
     if (token === null) db.prepare('DELETE FROM push_devices WHERE session_hash=?').run(session);
@@ -423,6 +423,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
 
   /* ------------------------- snapshot / sync ---------------------------- */
   api.get('/bootstrap', (req, res) => {
+    res.set('Cache-Control','private, no-store');
     const me = req.user;
     const lsince = Math.max(0, +req.query.ls || 0);
     const msince = Math.max(0, +req.query.ms || 0);
@@ -433,7 +434,7 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
       .all(meId, lsince).map(listingRow);
 
     const out = { now: Date.now(), demo, support, appleBundleId: process.env.APPLE_BUNDLE_ID || '', googleClientId: process.env.GOOGLE_CLIENT_ID || '', user: me ? userRow(me) : null, listings: changed, listingIds: ids, formFields: allFormFields(), banners: publicBanners(), layoutHidden: getSetting('detail_layout_hidden', []) };
-    if (me && me.role === 'owner') out.ownerCounts = { financeNew: db.prepare("SELECT COUNT(*) c FROM finance_requests WHERE status = 'new'").get().c };
+    if (me && me.role === 'owner') out.ownerCounts = { pending: db.prepare("SELECT COUNT(*) c FROM listings WHERE pending_review=1").get().c, financeNew: db.prepare("SELECT COUNT(*) c FROM finance_requests WHERE status = 'new'").get().c };
     const userIds = new Set(db.prepare(`SELECT DISTINCT l.seller_id id FROM listings l JOIN users u ON u.id = l.seller_id WHERE ${visible}`).all(meId).map((r) => r.id));
     if (me) {
       const chats = db.prepare(`SELECT * FROM chats WHERE ((buyer_id = ? AND buyer_hidden = 0) OR (seller_id = ? AND seller_hidden = 0))
@@ -477,12 +478,19 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   const lVals = (v) => [v.category, v.subtype, v.brand, v.model, v.title, v.year, v.tyres, v.emission, v.fuel, v.transmission, v.km, v.engine, v.power, v.load, v.ownership, v.regNo, v.body, v.city, v.state, v.price, v.negotiable, v.description, JSON.stringify(v.highlights), v.color, JSON.stringify(v.photos), JSON.stringify(v.extras)];
 
   const listingLimiter = rateLimit({ windowMs: 3600_000, max: 30, key: (req) => `lst|${req.user?.id || req.ip}`, message: 'You are posting too quickly. Please try again later.' });
+  function requestReview(sellerId, id, title) {
+    notify(sellerId, { title: 'Pending review', body: title + ' will appear after owner approval.', link: '#/v/' + id, icon: 'info' });
+    for (const o of db.prepare("SELECT id FROM users WHERE role='owner' AND status='active'").all()) {
+      notify(o.id, { title: 'Vehicle awaiting review', body: title, link: '#/v/' + id, icon: 'info' });
+    }
+  }
+
   api.post('/listings', needUser, listingLimiter, wrap(async (req, res) => {
     const v = validateListing(req.body, allFormFields());
     const id = nextListingId(v); const now = Date.now();
-    db.prepare(`INSERT INTO listings (id,seller_id,${L_COLS.join(',')},status,views,created_at,updated_at) VALUES (?,?,${L_COLS.map(() => '?').join(',')},'active',0,?,?)`)
+    db.prepare(`INSERT INTO listings (id,seller_id,${L_COLS.join(',')},status,pending_review,views,created_at,updated_at) VALUES (?,?,${L_COLS.map(() => '?').join(',')},'removed',1,0,?,?)`)
       .run(id, req.user.id, ...lVals(v), now, now);
-    notify(req.user.id, { title: 'Your vehicle is live', body: `${v.title} is now visible to buyers. Listing ID ${id}.`, link: '#/v/' + id, icon: 'checkCircle' });
+    requestReview(req.user.id, id, v.title);
     res.status(201).json({ listing: listingRow(db.prepare('SELECT * FROM listings WHERE id = ?').get(id)) });
   }));
 
@@ -494,15 +502,17 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
 
   api.patch('/listings/:id', needUser, wrap(async (req, res) => {
     const cur = ownListing(req);
-    if (cur.status === 'removed') throw new HttpError(403, 'This listing was removed by the Autoreboot team');
+    if (cur.status === 'removed' && !cur.pending_review) throw new HttpError(403, 'This listing was removed by the Autoreboot team');
     const prev = listingRow(cur);
     const v = validateListing({ ...prev, ...req.body }, allFormFields(), prev);
-    db.prepare(`UPDATE listings SET ${L_COLS.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...lVals(v), Date.now(), cur.id);
+    db.prepare(`UPDATE listings SET ${L_COLS.map((c) => `${c} = ?`).join(', ')}, status = 'removed', pending_review = 1, updated_at = ? WHERE id = ?`).run(...lVals(v), Math.max(Date.now(), cur.updated_at + 1), cur.id);
+    requestReview(req.user.id, cur.id, v.title);
     res.json({ listing: listingRow(db.prepare('SELECT * FROM listings WHERE id = ?').get(cur.id)) });
   }));
 
   api.post('/listings/:id/status', needUser, wrap(async (req, res) => {
     const cur = ownListing(req);
+    if (cur.pending_review) throw new HttpError(403, 'Waiting for owner approval');
     if (cur.status === 'removed') throw new HttpError(403, 'This listing was removed by the Autoreboot team');
     if (!['active', 'sold'].includes(req.body.status)) throw bad('Invalid status');
     db.prepare('UPDATE listings SET status = ?, updated_at = ? WHERE id = ?').run(req.body.status, Date.now(), cur.id);
@@ -692,14 +702,14 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
       suspended: one("SELECT COUNT(*) c FROM users WHERE status='suspended'"),
       listingsActive: one("SELECT COUNT(*) c FROM listings WHERE status='active'"),
       listingsSold: one("SELECT COUNT(*) c FROM listings WHERE status='sold'"),
-      listingsRemoved: one("SELECT COUNT(*) c FROM listings WHERE status='removed'"),
+      listingsRemoved: one("SELECT COUNT(*) c FROM listings WHERE status='removed' AND pending_review=0"),
       chats: one('SELECT COUNT(*) c FROM chats'),
       messages: one('SELECT COUNT(*) c FROM messages'),
       financeNew: one("SELECT COUNT(*) c FROM finance_requests WHERE status='new'"),
       financeTotal: one('SELECT COUNT(*) c FROM finance_requests'),
       inventoryValue: one("SELECT COALESCE(SUM(price),0) c FROM listings WHERE status='active'"),
       recentUsers: db.prepare("SELECT * FROM users WHERE role='user' AND is_bot=0 ORDER BY created_at DESC LIMIT 6").all().map(userRow),
-      recentListings: db.prepare("SELECT l.id,l.title,l.price,l.status,l.created_at,u.name seller FROM listings l JOIN users u ON u.id=l.seller_id ORDER BY l.created_at DESC LIMIT 6").all()
+      recentListings: db.prepare("SELECT l.id,l.title,l.price,CASE WHEN l.pending_review THEN 'pending' ELSE l.status END AS status,l.created_at,u.name seller FROM listings l JOIN users u ON u.id=l.seller_id ORDER BY l.created_at DESC LIMIT 6").all()
         .map((r) => ({ id: r.id, title: r.title, price: r.price, status: r.status, createdAt: r.created_at, seller: r.seller })),
     });
   });
@@ -744,10 +754,10 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
 
   owner.get('/listings', (req, res) => {
     const q = like(req.query.q);
-    const status = ['active', 'sold', 'removed'].includes(req.query.status) ? req.query.status : null;
-    const rows = db.prepare(`SELECT l.id,l.title,l.price,l.status,l.city,l.state,l.views,l.created_at,l.category,l.subtype,l.seller_id,u.name seller_name
+    const status = ['active', 'sold', 'removed', 'pending'].includes(req.query.status) ? req.query.status : null;
+    const rows = db.prepare(`SELECT l.id,l.title,l.price,CASE WHEN l.pending_review THEN 'pending' ELSE l.status END AS status,l.city,l.state,l.views,l.created_at,l.category,l.subtype,l.seller_id,u.name seller_name
       FROM listings l JOIN users u ON u.id = l.seller_id
-      WHERE (l.title LIKE ? ESCAPE '\\' OR l.id LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' OR l.city LIKE ? ESCAPE '\\') AND (? IS NULL OR l.status = ?)
+      WHERE (l.title LIKE ? ESCAPE '\\' OR l.id LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' OR l.city LIKE ? ESCAPE '\\') AND (? IS NULL OR (CASE WHEN l.pending_review THEN 'pending' ELSE l.status END) = ?)
       ORDER BY l.created_at DESC LIMIT 300`).all(q, q, q, q, status, status);
     res.json({ listings: rows.map((r) => ({ id: r.id, title: r.title, price: r.price, status: r.status, city: r.city, state: r.state, views: r.views, createdAt: r.created_at, category: r.category, subtype: r.subtype, sellerId: r.seller_id, sellerName: r.seller_name })) });
   });
@@ -755,6 +765,19 @@ export function createApp({ demo = true, googleVerifier = verifyGoogleIdToken, m
   owner.patch('/listings/:id', (req, res) => {
     const l = db.prepare('SELECT * FROM listings WHERE id = ?').get(req.params.id);
     if (!l) throw new HttpError(404, 'Listing not found');
+    if (l.pending_review) {
+      if (!['active','removed'].includes(req.body.status)) throw bad('Approve or remove this submission');
+      if (req.body.reviewedAt !== l.updated_at) throw new HttpError(409, 'Listing changed. Refresh and review the latest details.');
+      const approved = req.body.status === 'active';
+      const result = db.prepare('UPDATE listings SET status=?, pending_review=0, updated_at=? WHERE id=? AND pending_review=1 AND updated_at=?')
+        .run(req.body.status, Math.max(Date.now(), l.updated_at+1), l.id, l.updated_at);
+      if (!result.changes) throw new HttpError(409, 'Please refresh the review queue');
+      notify(l.seller_id, approved
+        ? { title:'Listing approved', body:l.title + ' is now visible to buyers.', link:'#/v/'+l.id, icon:'checkCircle' }
+        : { title:'Listing not approved', body:l.title + ' was removed during review.', link:'#/profile/listings', icon:'info' });
+      return res.json({ok:true});
+    }
+    if (req.body.reviewedAt !== undefined) throw new HttpError(409, 'This submission has already been reviewed');
     if (!['active', 'sold', 'removed'].includes(req.body.status)) throw bad('Invalid status');
     db.prepare('UPDATE listings SET status = ?, updated_at = ? WHERE id = ?').run(req.body.status, Date.now(), l.id);
     const seller = db.prepare('SELECT id,is_bot FROM users WHERE id = ?').get(l.seller_id);

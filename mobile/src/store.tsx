@@ -134,7 +134,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
     };
   }, [ready, active, d.user?.id]);
   useEffect(() => {
-    if (ready && !splash) return observeAlerts(d.user?.id || "", () => go("notifications"));
+    if (ready && !splash) return observeAlerts(d.user?.id || "", () => go(d.user?.role === "owner" ? "owner" : "notifications"));
   }, [ready, splash, d.user?.id]);
   async function run(task: () => Promise<unknown>) {
     if (lock.current) return;

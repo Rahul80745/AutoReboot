@@ -2,7 +2,6 @@ node_modules
 data
 .git
 .env
-test
 *.md
 render.yaml
 mobile
